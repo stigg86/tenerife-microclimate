@@ -251,8 +251,9 @@ async function load(){
     const j=await r.json();
     S=j.stations.filter(s=>s.t!=null).map(s=>({...s,old:ago(s.time)>120}));
     const g=j.generated.replace(/:\d\dZ$/,"Z");
-    $("#stamp").textContent=`${S.filter(s=>!s.old).length} stations live · ${hm(g)}`;
-    $("#stamp").classList.toggle("old",ago(g)>60);
+    const ag=Math.round(ago(g));
+    $("#stamp").textContent=`${S.filter(s=>!s.old).length} stations · updated ${hm(g)}${ag>=20?` (${ag<90?ag+" min":Math.round(ag/60)+" h"} ago)`:""}`;
+    $("#stamp").classList.toggle("old",ag>45);
     const ae=S.some(s=>s.src==="AEMET");
     const ap=S.some(s=>s.src==="Airport");
     $("#aem").textContent=(ap?", plus the half-hourly reports from Tenerife Norte and Tenerife Sur airports":"")+(ae?" and AEMET's official stations":"");

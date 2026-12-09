@@ -2,7 +2,8 @@ name: Update live weather
 
 on:
   schedule:
-    - cron: "*/15 * * * *"   # GitHub may start scheduled runs a few minutes late
+    # Off-peak minutes: GitHub delays or drops scheduled runs at :00/:15/:30/:45.
+    - cron: "4,19,34,49 * * * *"
   workflow_dispatch:
   push:
     branches: [main]
