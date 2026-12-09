@@ -50,7 +50,7 @@ def _conn(host):
     return c
 
 
-def get_raw(url, tries=5):
+def get_raw(url, tries=5, extra_headers=None):
     """GET with one kept-alive HTTPS connection per thread and host.
 
     The Cabildo server is slow to accept new TLS handshakes, so reusing
@@ -61,13 +61,13 @@ def get_raw(url, tries=5):
     for k in range(tries):
         c = _conn(u.netloc)
         try:
-            c.request("GET", path, headers={"User-Agent": UA, "Accept": "application/json", "Connection": "keep-alive"})
+            c.request("GET", path, headers={"User-Agent": UA, "Accept": "application/json", "Connection": "keep-alive", **(extra_headers or {})})
             r = c.getresponse()
             body = r.read()
             if r.status == 200:
                 return body
             if r.status in (301, 302, 303, 307, 308) and r.getheader("Location"):
-                return get_raw(urllib.parse.urljoin(url, r.getheader("Location")), tries - 1)
+                return get_raw(urllib.parse.urljoin(url, r.getheader("Location")), tries - 1, extra_headers)
             if r.status in (400, 404, 422):
                 return None
             log("HTTP", r.status, url)
@@ -83,8 +83,8 @@ def get_raw(url, tries=5):
     return None
 
 
-def get_json(url):
-    raw = get_raw(url)
+def get_json(url, extra_headers=None):
+    raw = get_raw(url, extra_headers=extra_headers)
     if raw is None:
         return None
     for enc in ("utf-8", "latin-1"):
@@ -478,12 +478,12 @@ def metar():
 
 # ---------------------------------------------------------------- AEMET
 def aemet():
-    key = os.environ.get("AEMET_API_KEY", "").strip()
+    key = "".join(os.environ.get("AEMET_API_KEY", "").split())  # drop line breaks from copy-paste
     if not key:
         return []
-    meta = get_json(f"https://opendata.aemet.es/opendata/api/observacion/convencional/todas?api_key={key}")
+    meta = get_json("https://opendata.aemet.es/opendata/api/observacion/convencional/todas", {"api_key": key})
     if not meta or not meta.get("datos"):
-        log("AEMET: no data link", meta and meta.get("descripcion"))
+        log("AEMET: no data link:", (meta or {}).get("estado"), (meta or {}).get("descripcion"))
         return []
     rows = as_list(get_json(meta["datos"]))
     midnight = datetime.now(LOCAL).replace(hour=0, minute=0, second=0, microsecond=0).astimezone(timezone.utc)
