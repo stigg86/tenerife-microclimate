@@ -64,6 +64,8 @@ a{color:var(--link)}
 .sk-line{height:.9em;margin:.35em 0}.sk-block{width:4.5rem;height:2.2rem}
 .sk-row{display:grid;grid-template-columns:clamp(5.2rem,12vw,8.5rem) 1fr;gap:16px;align-items:center;padding:14px 0;border-bottom:1px solid var(--rule)}
 @keyframes sk{to{background-position:-200% 0}}
+.better{padding-top:clamp(22px,4vw,36px)}
+.better h2{margin:0 0 6px;font-size:clamp(22px,3vw,30px);font-weight:800;font-variation-settings:"wdth" 112;letter-spacing:-.01em;line-height:1.1}
 .alts{list-style:none;margin:8px 0 0;padding:0;border-top:1px solid var(--rule)}
 .alts button{all:unset;box-sizing:border-box;display:grid;grid-template-columns:clamp(5.2rem,12vw,8.5rem) 1fr auto;gap:4px 16px;align-items:baseline;width:100%;padding:14px 0;border-bottom:1px solid var(--rule);cursor:pointer;min-height:44px}
 .alts button:hover .pl,.alts button:focus-visible .pl{text-decoration:underline;text-underline-offset:4px}
@@ -79,11 +81,6 @@ a{color:var(--link)}
   <p id="here" class="num"><span class="sk-line" style="width:88%"></span><span class="sk-line" style="width:55%"></span></p>
   <button id="near" type="button" data-t="useLoc">Use my location</button>
   <p id="nearnote" class="num" aria-live="polite"></p>
-  <ol class="alts" id="alts" aria-label="Better places right now" aria-busy="true">
-    <li class="sk-row"><span class="sk-block"></span><span><span class="sk-line" style="width:60%"></span><span class="sk-line" style="width:40%"></span></span></li>
-    <li class="sk-row"><span class="sk-block"></span><span><span class="sk-line" style="width:50%"></span><span class="sk-line" style="width:35%"></span></span></li>
-    <li class="sk-row"><span class="sk-block"></span><span><span class="sk-line" style="width:55%"></span><span class="sk-line" style="width:45%"></span></span></li>
-  </ol>
 </section>
 
 <style>
@@ -158,6 +155,14 @@ a{color:var(--link)}
     <div class="bases" role="group" aria-label="Map style"><button data-b="map" aria-pressed="true" data-t="base_map">Map</button><button data-b="sat" aria-pressed="false" data-t="base_sat">Satellite</button><button data-b="osm" aria-pressed="false" data-t="base_osm">Streets</button></div>
   </div>
   <div class="w key num" id="key"></div>
+</section>
+<section class="w better" aria-labelledby="bt">
+  <h2 id="bt" data-t="betterTitle">Where's better right now</h2>
+  <ol class="alts" id="alts" aria-label="Better places right now" aria-busy="true">
+    <li class="sk-row"><span class="sk-block"></span><span><span class="sk-line" style="width:60%"></span><span class="sk-line" style="width:40%"></span></span></li>
+    <li class="sk-row"><span class="sk-block"></span><span><span class="sk-line" style="width:50%"></span><span class="sk-line" style="width:35%"></span></span></li>
+    <li class="sk-row"><span class="sk-block"></span><span><span class="sk-line" style="width:55%"></span><span class="sk-line" style="width:45%"></span></span></li>
+  </ol>
 </section>
 
 <style>
@@ -301,7 +306,7 @@ en:{
  mapFail:"The map couldn't load. Check your connection and reload.",
  hereNow:"Here now",readingAt:"Reading at",mUp:a=>`${a} m up`,calm:"calm",Calm:"Calm",wind:(d,v)=>`wind ${d} ${v} km/h`,hum:h=>`${h}% humidity`,rainToday:r=>`${r} mm rain today`,
  inPlaceNow:p=>`In ${p} now`,estimated:"estimated",mainStation:"Main station used",windThere:"wind there",
- warmest:"Warmest within reach",sunniest:"Sunniest",leastWind:"Least wind",driest:"Driest air",onMap:"On map →",
+ betterTitle:"Where's better right now",warmest:"Warmest within reach",sunniest:"Sunniest",leastWind:"Least wind",driest:"Driest air",onMap:"On map →",
  key_t:"Temperature",key_rad:"Sunshine",key_w:"Wind",key_h:"Humidity",key_rain:"Rain since midnight",
  sky:{sun:"Sunny",partly:"Sunny spells",cloud:"Cloudy",rain:"Raining",fog:"In the cloud (fog)",night:"Night",none:"No light sensor"},
  close:"Close",noSky:"No sky reading",reported:x=>`Reported: ${x}`,fogWhy:h=>`Humidity ${h}% with little light`,clearWhy:c=>`Sunlight is ${c}% of a clear sky`,
@@ -337,7 +342,7 @@ es:{
  mapFail:"No se pudo cargar el mapa. Comprueba tu conexión y recarga.",
  hereNow:"Ahora aquí",readingAt:"Lectura a las",mUp:a=>`a ${a} m`,calm:"en calma",Calm:"En calma",wind:(d,v)=>`viento ${d} ${v} km/h`,hum:h=>`humedad ${h}%`,rainToday:r=>`${r} mm de lluvia hoy`,
  inPlaceNow:p=>`En ${p} ahora`,estimated:"estimado",mainStation:"Estación principal usada",windThere:"viento allí",
- warmest:"Lo más cálido cerca",sunniest:"Lo más soleado",leastWind:"Menos viento",driest:"Aire más seco",onMap:"En el mapa →",
+ betterTitle:"Dónde se está mejor ahora",warmest:"Lo más cálido cerca",sunniest:"Lo más soleado",leastWind:"Menos viento",driest:"Aire más seco",onMap:"En el mapa →",
  key_t:"Temperatura",key_rad:"Sol",key_w:"Viento",key_h:"Humedad",key_rain:"Lluvia desde medianoche",
  sky:{sun:"Soleado",partly:"Sol y nubes",cloud:"Nublado",rain:"Lloviendo",fog:"Dentro de la nube (niebla)",night:"Noche",none:"Sin sensor de luz"},
  close:"Cerrar",noSky:"Sin dato del cielo",reported:x=>`Observado: ${x}`,fogWhy:h=>`Humedad del ${h}% con poca luz`,clearWhy:c=>`La luz solar es el ${c}% de la de un cielo despejado`,
@@ -462,7 +467,7 @@ function answer(){
   const L=[];
   const warm=pick(s=>s.t);if(warm)L.push([warm,t("warmest"),[sky(warm),zl(warm.zone)].filter(Boolean).join(", ")]);
   if(day){const sun=pick(s=>s.rad??-1);if(sun&&sun.rad!=null&&sun.id!==warm?.id)L.push([sun,t("sunniest"),`${sun.rad} W/m², ${zl(sun.zone)}`])}
-  const calm=pick(s=>s.w!=null?-s.w:-999);if(calm&&calm.w!=null&&!L.some(x=>x[0].id===calm.id))L.push([calm,t("leastWind"),`${Math.round(calm.w)} km/h, ${zl(calm.zone)}`]);
+  const calm=pick(s=>s.w!=null?-s.w:-999);if(calm&&calm.w!=null&&!L.some(x=>x[0].id===calm.id))L.push([calm,t("leastWind"),`${calm.w<2?t("calm"):Math.round(calm.w)+" km/h"}, ${zl(calm.zone)}`]);
   const dry=pick(s=>(s.rain??0)<0.2&&s.h!=null?-s.h:-999);if(L.length<3&&dry&&!L.some(x=>x[0].id===dry.id))L.push([dry,t("driest"),t("hum",dry.h)]);
   $("#alts").innerHTML=L.map(([s,lbl,why])=>{const d=s.t-m.t;return`<li><button data-id="${esc(s.id)}"><span class="d num ${d>=0?"warm":"cool"}">${d>=0?"+":"−"}${F(Math.abs(d))}°</span><span><span class="pl">${esc(s.name)}</span><br><span class="why">${esc(lbl)} · ${esc(why)}</span></span><span class="go">${t("onMap")}</span></button></li>`}).join("");
 }
