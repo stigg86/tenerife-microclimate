@@ -499,7 +499,7 @@ const placeCache=new Map();
 async function placeName(lat,lon){
   const k=lat.toFixed(3)+","+lon.toFixed(3);if(placeCache.has(k))return placeCache.get(k);
   let out=null;
-  try{const c=new AbortController();setTimeout(()=>c.abort(),5000);
+  try{const c=new AbortController();setTimeout(()=>c.abort(),12000);
     const j=await(await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lon}&zoom=14&addressdetails=1&accept-language=es`,{signal:c.signal})).json();
     const a=j?.address||{};
     const place=a.village||a.town||a.hamlet||a.suburb||a.neighbourhood||a.city_district||a.city||a.locality||a.isolated_dwelling||null;
@@ -528,9 +528,11 @@ async function dropPin(lat,lon,you=false,knownAlt){
   P.innerHTML=`<div class="ph"><div><h2 id="pn">${you?"You are here":"Your pin"}</h2><div class="z">Checking ground height…</div></div><button class="x" id="px" aria-label="Close">×</button></div>`;
   $("#px").onclick=closePanel;P.classList.add("open");P.setAttribute("aria-hidden","false");P.scrollTop=0;drawMap();
   const here={lat,lon};
-  const [alt,name]=await Promise.all([knownAlt!==undefined?Promise.resolve(knownAlt):groundHeight(lat,lon),placeName(lat,lon)]);
+  const namePromise=placeName(lat,lon);
+  const alt=knownAlt!==undefined?knownAlt:await groundHeight(lat,lon);
   if(!pin||pin.lat!==lat||pin.lon!==lon)return;
-  pin.alt=alt;pin.name=name;
+  pin.alt=alt;
+  namePromise.then(n=>{if(pin&&pin.lat===lat&&pin.lon===lon&&pin.e&&n){pin.name=n;$("#panel").innerHTML=pinPanelHtml();$("#px").onclick=closePanel}});
   if(!pin||pin.lat!==lat||pin.lon!==lon)return;
   pin.e=estimate({...here,alt:pin.alt});
   P.innerHTML=pinPanelHtml();$("#px").onclick=closePanel;
@@ -544,6 +546,7 @@ function makeGpsHome(g){ // a virtual station at the user's position, from the e
 }
 function refreshGps(){if(gpsHome)gpsHome=makeGpsHome(gpsHome.g)}
 map.on?.("click",e=>{if(S.length)dropPin(e.latlng.lat,e.latlng.lng)});
+window.__mct={map,dropPin}; // used by the automated page check
 $("#nearnote").addEventListener("click",e=>{const t=e.target.closest("button[data-id]");if(!t)return;homeId=t.dataset.id;$("#home").value=homeId;store.set("mct-home",homeId);sizeSelect();render();$("#nearnote").innerHTML=`Switched to <b>${esc(S.find(x=>x.id===homeId).name)}</b>.`});
 document.fonts?.ready.then(sizeSelect);addEventListener("resize",sizeSelect);
 load();setInterval(load,5*60*1000);

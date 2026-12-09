@@ -542,7 +542,9 @@ def main():
         names[s["name"]] = names.get(s["name"], 0) + 1
     for s in stations:
         if names[s["name"]] > 1:
-            s["name"] = f'{s["name"]} ({s["code"]})'
+            code = s["code"]
+            readable = any(ch.islower() for ch in code) and not code.lower().startswith("imetos")
+            s["name"] = nice(code) if readable else f'{s["name"]} ({code})'
     doc = {
         "generated": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "count": len(stations),
