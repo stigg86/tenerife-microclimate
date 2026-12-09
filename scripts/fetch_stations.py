@@ -27,7 +27,7 @@ UA = "tenerife-microclimate/1.0 (GitHub Actions; open-source weather map)"
 WANTED = ("TEMP", "HUM", "WSP", "WDR", "RAIN", "RAD")
 BBOX = (27.95, 28.65, -16.98, -16.05)  # lat min, lat max, lon min, lon max
 TEIDE = (28.2723, -16.6425)
-WORKERS = 6
+WORKERS = 3
 
 
 def log(*a):
@@ -38,7 +38,7 @@ def get_raw(url, tries=4):
     for k in range(tries):
         try:
             req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "application/json"})
-            with urllib.request.urlopen(req, timeout=40) as r:
+            with urllib.request.urlopen(req, timeout=60) as r:
                 return r.read()
         except urllib.error.HTTPError as e:
             if e.code in (400, 404, 422):
@@ -167,19 +167,55 @@ def cabildo():
     d0 = (now - timedelta(days=1)).strftime("%Y-%m-%d")
     d1 = now.strftime("%Y-%m-%d")
 
+    debug = {"done": False}
+
+    def find_sensors(obj):
+        """Every dict anywhere in the reply that carries a sensor id."""
+        found = []
+        if isinstance(obj, dict):
+            if "id_weatherstationsensor" in obj:
+                found.append(obj)
+            for v in obj.values():
+                found += find_sensors(v)
+        elif isinstance(obj, list):
+            for v in obj:
+                found += find_sensors(v)
+        return found
+
+    def kind_of(s):
+        text = " ".join(str(s.get(k) or "") for k in ("alias", "name", "unit", "inst_type")).upper()
+        alias = str(s.get("alias") or "").upper().strip()
+        if alias in WANTED:
+            return alias
+        rules = [("TEMP", ("TEMP",)), ("HUM", ("HUM",)), ("WDR", ("DIREC", "WDR", "DIR ")),
+                 ("WSP", ("VELOC", "WSP", "VIENTO", "WIND")), ("RAIN", ("RAIN", "LLUV", "PRECIP", "PLUV")),
+                 ("RAD", ("RAD", "SOLAR"))]
+        for k, keys in rules:
+            if any(x in text for x in keys):
+                if k == "TEMP" and ("SUELO" in text or "SOIL" in text):
+                    return None
+                return k
+        return None
+
     def sensors_of(st):
         sid = st.get("id_weatherstation")
         info = get_json(f"{BASE}/stations/{sid}/sensors")
-        info = as_list(info)[0] if isinstance(info, list) and info else info
+        if info is not None and not debug["done"]:
+            debug["done"] = True
+            log("DEBUG sensors reply:", json.dumps(info, ensure_ascii=False)[:1500])
         out = {}
-        for s in (info or {}).get("sensors") or []:
-            alias = str(s.get("alias") or "").upper().strip()
-            if alias in WANTED and alias not in out:
-                out[alias] = (s.get("id_weatherstationsensor"), str(s.get("unit") or ""))
+        for s in find_sensors(info):
+            k = kind_of(s)
+            if k and k not in out:
+                out[k] = (s.get("id_weatherstationsensor"), str(s.get("unit") or ""))
         return out
 
     def readings(sid, sen):
-        rows = as_list(get_json(f"{BASE}/readings/station/{sid}/sensor/{sen}/from/{d0}/to/{d1}/1"))
+        reply = get_json(f"{BASE}/readings/station/{sid}/sensor/{sen}/from/{d0}/to/{d1}/1")
+        if reply is not None and not debug.get("r"):
+            debug["r"] = True
+            log("DEBUG readings reply:", json.dumps(reply, ensure_ascii=False)[:800])
+        rows = as_list(reply)
         out = []
         for r in rows:
             t = parse_time(r.get("observation_date"))
