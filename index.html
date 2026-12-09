@@ -47,6 +47,10 @@ a{color:var(--link)}
 #here{margin:12px 0 0;color:var(--mute);font-size:17px;max-width:70ch}
 #here b{color:var(--ink);font-weight:600}
 #near{font:inherit;font-size:15px;background:none;border:0;color:var(--link);text-decoration:underline;text-underline-offset:3px;cursor:pointer;padding:10px 0;min-height:44px}
+#nearnote{margin:0 0 6px;color:var(--mute);font-size:15px;max-width:70ch}#nearnote:empty{display:none}
+#nearnote b{color:var(--ink)}
+#nearnote button{font:inherit;font-size:14px;background:none;border:1px solid var(--rule);border-radius:3px;color:var(--ink);padding:6px 10px;margin:6px 6px 0 0;min-height:36px;cursor:pointer}
+.gps{position:absolute;width:16px;height:16px;transform:translate(-8px,-8px);border-radius:50%;background:#2c7be5;border:3px solid #fff;box-shadow:0 0 0 6px rgba(44,123,229,.25),0 1px 3px rgba(0,0,0,.4)}
 .alts{list-style:none;margin:8px 0 0;padding:0;border-top:1px solid var(--rule)}
 .alts button{all:unset;box-sizing:border-box;display:grid;grid-template-columns:clamp(5.2rem,12vw,8.5rem) 1fr auto;gap:4px 16px;align-items:baseline;width:100%;padding:14px 0;border-bottom:1px solid var(--rule);cursor:pointer;min-height:44px}
 .alts button:hover .pl,.alts button:focus-visible .pl{text-decoration:underline;text-underline-offset:4px}
@@ -61,6 +65,7 @@ a{color:var(--link)}
   <h1 id="q">I'm in <select id="home" aria-label="Your location"></select></h1>
   <p id="here" class="num"></p>
   <button id="near" type="button">Use my location</button>
+  <p id="nearnote" class="num" aria-live="polite"></p>
   <ol class="alts" id="alts" aria-label="Better places right now"></ol>
 </section>
 
@@ -179,7 +184,7 @@ footer p{max-width:76ch;margin:0 0 8px}
 
 <footer class="w">
   <p>Measured readings, not forecasts: the Cabildo de Tenerife's AgroCabildo network reports every 10 minutes<span id="aem"></span>, and this page checks for new data every 15 minutes. Hollow markers haven't reported for over two hours. Sunshine is solar radiation in W/m²: about 800 or more is full midday sun, and under 200 in daylight means cloud or shade.</p>
-  <p>Data: <a href="https://datos.tenerife.es/">Cabildo de Tenerife</a> (CC BY 4.0)<span id="aemc"></span>. Relief: Esri. Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors, © <a href="https://carto.com/attributions">CARTO</a>.</p>
+  <p>Data: <a href="https://datos.tenerife.es/">Cabildo de Tenerife</a> (CC BY 4.0)<span id="aemc"></span>. Relief: Esri. Your ground height when you use your location: Open-Meteo elevation data, based on Copernicus DEM. Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors, © <a href="https://carto.com/attributions">CARTO</a>.</p>
 </footer>
 
 <script src="vendor/leaflet.js"></script>
@@ -386,16 +391,44 @@ function render(){answer();drawMap();section();table();if(openId&&S.some(x=>x.id
 function focusOn(id){const mk=markers.find(m=>m.sid===id);if(!mk)return;map.setView(mk.getLatLng(),12);openPanel(id)}
 
 document.querySelectorAll(".tabs button").forEach(b=>b.addEventListener("click",()=>{mode=b.dataset.m;document.querySelectorAll(".tabs button").forEach(x=>x.setAttribute("aria-selected",x===b));drawMap()}));
-$("#home").addEventListener("change",e=>{homeId=e.target.value;store.set("mct-home",homeId);sizeSelect();render()});
+$("#home").addEventListener("change",e=>{$("#nearnote").innerHTML="";homeId=e.target.value;store.set("mct-home",homeId);sizeSelect();render()});
 $("#alts").addEventListener("click",e=>{const b=e.target.closest("[data-id]");if(b)focusOn(b.dataset.id)});
 $("#rows").addEventListener("click",e=>{const t=e.target.closest("tr[data-id]");if(t)focusOn(t.dataset.id)});
 $("#q2").addEventListener("input",e=>{filter=e.target.value.trim();table()});
 document.querySelectorAll("th button").forEach(b=>b.addEventListener("click",()=>{const s=b.dataset.s;sortDir=sortKey===s?-sortDir:(s==="name"?1:-1);sortKey=s;table()}));
+// "Use my location": match on distance AND height, so a coastal spot isn't paired with a hill station
+let youMarker=null;
+const km=(a,b)=>dist(a,b)*111.2;
+async function groundHeight(lat,lon){
+  try{const c=new AbortController();setTimeout(()=>c.abort(),4000);
+    const j=await(await fetch(`https://api.open-meteo.com/v1/elevation?latitude=${lat}&longitude=${lon}`,{signal:c.signal})).json();
+    const e=j?.elevation?.[0];return typeof e==="number"?Math.max(0,e):null}catch(e){return null}
+}
+function pickFor(here){
+  return live().map(s=>({s,d:km(s,here),dz:here.alt!=null&&s.alt!=null?Math.abs(s.alt-here.alt):null}))
+    .map(c=>({...c,score:c.d+(c.dz!=null?c.dz/100:0)}))  // 100 m of height counts like 1 km of distance
+    .sort((a,b)=>a.score-b.score);
+}
+function showMatch(here,list){
+  const [best,...rest]=list,f=c=>`${c.d.toFixed(1)} km away, ${c.s.alt??"?"} m up`;
+  $("#nearnote").innerHTML=`Matched to <b>${esc(best.s.name)}</b>: ${f(best)}${here.alt!=null?` (you're at about ${Math.round(here.alt)} m)`:""}.`+
+    (rest.length?` <span>Other close stations:</span> ${rest.slice(0,3).map(c=>`<button data-id="${esc(c.s.id)}">${esc(c.s.name)} · ${c.d.toFixed(1)} km, ${c.s.alt??"?"} m</button>`).join("")}`:"");
+}
 $("#near").addEventListener("click",()=>{
   const b=$("#near");if(!navigator.geolocation||!S.length){b.textContent="Location isn't available here";return}
   b.textContent="Finding you…";
-  navigator.geolocation.getCurrentPosition(p=>{const here={lat:p.coords.latitude,lon:p.coords.longitude};homeId=live().reduce((a,c)=>dist(c,here)<dist(a,here)?c:a).id;$("#home").value=homeId;store.set("mct-home",homeId);sizeSelect();b.textContent="Use my location";render()},()=>{b.textContent="Location blocked. Pick from the list instead."},{timeout:8000});
+  navigator.geolocation.getCurrentPosition(async p=>{
+    const here={lat:p.coords.latitude,lon:p.coords.longitude,alt:null};
+    b.textContent="Checking your height…";
+    here.alt=await groundHeight(here.lat,here.lon);
+    const list=pickFor(here);if(!list.length){b.textContent="Use my location";return}
+    homeId=list[0].s.id;$("#home").value=homeId;store.set("mct-home",homeId);sizeSelect();
+    if(youMarker)youMarker.remove();
+    youMarker=L.marker([here.lat,here.lon],{icon:L.divIcon({html:'<span class="gps" title="You"></span>',className:"",iconSize:[0,0]}),zIndexOffset:2000,interactive:false}).addTo(map);
+    b.textContent="Use my location";render();showMatch(here,list);
+  },()=>{b.textContent="Location blocked. Pick from the list instead."},{timeout:10000,enableHighAccuracy:true});
 });
+$("#nearnote").addEventListener("click",e=>{const t=e.target.closest("button[data-id]");if(!t)return;homeId=t.dataset.id;$("#home").value=homeId;store.set("mct-home",homeId);sizeSelect();render();$("#nearnote").innerHTML=`Switched to <b>${esc(S.find(x=>x.id===homeId).name)}</b>.`});
 document.fonts?.ready.then(sizeSelect);addEventListener("resize",sizeSelect);
 load();setInterval(load,5*60*1000);
 }
