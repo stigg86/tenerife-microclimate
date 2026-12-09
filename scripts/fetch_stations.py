@@ -183,8 +183,8 @@ def cabildo():
         return found
 
     def kind_of(s):
-        text = " ".join(str(s.get(k) or "") for k in ("alias", "name", "unit", "inst_type")).upper()
-        alias = str(s.get("alias") or "").upper().strip()
+        text = " ".join(str(s.get(k) or "") for k in ("sensor_alias", "alias", "sensor_name", "name", "unit")).upper()
+        alias = str(s.get("sensor_alias") or s.get("alias") or "").upper().strip()
         if alias in WANTED:
             return alias
         rules = [("TEMP", ("TEMP",)), ("HUM", ("HUM",)), ("WDR", ("DIREC", "WDR", "DIR ")),
@@ -294,11 +294,12 @@ def cabildo():
                 rain = rain_series[-1] - rain_series[0]
             rain = round(rain, 1) if rain < 500 else None
 
-        code = str(st.get("name") or sid)
-        name = nice(st.get("locality")) or nice(st.get("municipality")) or nice(code)
+        code = str(st.get("name") or st.get("weatherstation_name") or sid)
+        muni = st.get("municipality_name") or st.get("municipality")
+        name = nice(st.get("locality")) or nice(muni if isinstance(muni, str) else "") or nice(code)
         out.append({
             "id": f"cab-{sid}", "src": "AgroCabildo", "code": code, "name": name,
-            "muni": nice(st.get("municipality")),
+            "muni": nice(muni if isinstance(muni, str) else ""),
             "lat": round(lat, 5), "lon": round(lon, 5), "alt": round(alt) if alt is not None else None,
             "zone": zone_for(lat, lon, alt),
             "time": tt.strftime("%Y-%m-%dT%H:%MZ"),
