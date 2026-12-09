@@ -188,13 +188,20 @@ def nice(s):
     return " ".join(w if (i and w in small) else w[:1].upper() + w[1:] for i, w in enumerate(words))
 
 
+def fix_article(s):
+    """'Victoria de Acentejo (la)' -> 'La Victoria de Acentejo'."""
+    import re
+    m = re.match(r"^(.*?)\s*\((la|el|los|las)\)$", s or "", re.I)
+    return f"{m.group(2).capitalize()} {m.group(1)}" if m else (s or "")
+
+
 # ---------------------------------------------------------------- AgroCabildo
 def cabildo():
     stations = as_list(get_json(f"{BASE}/stations"))
     log(f"Cabildo: {len(stations)} stations listed")
     now = datetime.now(timezone.utc)
     d0 = (now - timedelta(hours=13)).strftime("%Y-%m-%d")
-    d1 = now.strftime("%Y-%m-%d")
+    d1 = (now + timedelta(days=1)).strftime("%Y-%m-%d")  # end date is exclusive
 
     def find_sensors(obj):
         """Every dict anywhere in the reply that carries a sensor id."""
@@ -339,10 +346,13 @@ def cabildo():
 
         code = str(st.get("name") or st.get("weatherstation_name") or sid)
         muni = st.get("municipality_name") or st.get("municipality")
-        name = nice(st.get("locality")) or nice(muni if isinstance(muni, str) else "") or nice(code)
+        muni_s = fix_article(nice(muni if isinstance(muni, str) else ""))
+        # codes like "Siete_Fuentes" or "Teno_Alto" are real place names; "TACORTH" isn't
+        readable = any(ch.islower() for ch in code) and not code.lower().startswith("imetos")
+        name = (fix_article(nice(st.get("locality"))) or (nice(code) if readable else "") or muni_s or nice(code))
         out.append({
             "id": f"cab-{sid}", "src": "AgroCabildo", "code": code, "name": name,
-            "muni": nice(muni if isinstance(muni, str) else ""),
+            "muni": muni_s,
             "lat": round(lat, 5), "lon": round(lon, 5), "alt": round(alt) if alt is not None else None,
             "zone": zone_for(lat, lon, alt),
             "time": tt.strftime("%Y-%m-%dT%H:%MZ"),
