@@ -27,6 +27,12 @@ with sync_playwright() as p:
           here: document.querySelector('#here')?.textContent?.slice(0,140),
           mapMsg: document.querySelector('.mapmsg')?.textContent || null })""")
         print(f"== {name}: {info}")
+        if name == "phone":  # drop a test pin near Los Cristianos and report what the panel says
+            box = pg.locator("#map").bounding_box()
+            pg.evaluate("document.querySelector('.bases button[data-b=map]').click()")
+            pg.mouse.click(box["x"] + box["width"] * 0.5, box["y"] + box["height"] * 0.5)
+            pg.wait_for_timeout(5000)
+            print("  pin panel:", [x for x in pg.inner_text("#panel").split("\n") if x.strip()][:5])
         for e in errs[:15]:
             print("  console", e)
         for f in failed[:15]:

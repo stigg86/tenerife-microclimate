@@ -198,7 +198,7 @@ footer p{max-width:76ch;margin:0 0 8px}
 
 <footer class="w">
   <p>Measured readings, not forecasts: the Cabildo de Tenerife's AgroCabildo network reports every 10 minutes<span id="aem"></span>, and this page checks for new data every 15 minutes. Hollow markers haven't reported for over two hours. Sunshine is solar radiation in W/m²: about 800 or more is full midday sun, and under 200 in daylight means cloud or shade.</p>
-  <p>Data: <a href="https://datos.tenerife.es/">Cabildo de Tenerife</a> (CC BY 4.0)<span id="aemc"></span>. Base maps: Esri (topographic and satellite) and OpenStreetMap. Your ground height when you use your location: Open-Meteo elevation data, based on Copernicus DEM. Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors.</p>
+  <p>Data: <a href="https://datos.tenerife.es/">Cabildo de Tenerife</a> (CC BY 4.0)<span id="aemc"></span>. Base maps: Esri (topographic and satellite) and OpenStreetMap. Ground heights for pins: Open-Meteo elevation data, based on Copernicus DEM. Place names: <a href="https://nominatim.openstreetmap.org/">Nominatim</a>, © OpenStreetMap contributors. Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors.</p>
 </footer>
 
 <script src="vendor/leaflet.js"></script>
@@ -264,10 +264,10 @@ async function load(){
     const ap=S.some(s=>s.src==="Airport");
     $("#aem").textContent=(ap?", plus the half-hourly reports from Tenerife Norte and Tenerife Sur airports":"")+(ae?" and AEMET's official stations":"");
     $("#aemc").textContent=(ap?", airport reports via aviationweather.gov":"")+(ae?", AEMET":"");
-    if(homeId==="gps"&&!gpsHome){try{const g=JSON.parse(store.get("mct-gps")||"null");if(g&&typeof g.lat==="number"&&typeof g.lon==="number")gpsHome=makeGpsHome(g)}catch(e){}}
+    if(homeId==="gps"&&!gpsHome){try{const g=JSON.parse(store.get("mct-gps")||"null");if(g&&typeof g.lat==="number"&&typeof g.lon==="number")gpsHome=makeGpsHome({lat:g.lat,lon:g.lon,alt:typeof g.alt==="number"?g.alt:null,name:typeof g.name==="string"?g.name:null})}catch(e){}}
     if(!(homeId==="gps"&&gpsHome)&&!S.some(s=>s.id===homeId)){const pc={lat:28.414,lon:-16.548};homeId=S.reduce((a,b)=>dist(b,pc)<dist(a,pc)?b:a).id}
     $("#home").innerHTML=[...S].sort((a,b)=>a.name.localeCompare(b.name)).map(s=>`<option value="${esc(s.id)}">${esc(s.name)}</option>`).join("");
-    if(gpsHome){refreshGps();$("#home").insertAdjacentHTML("afterbegin",'<option value="gps">My location</option>')}
+    if(gpsHome){refreshGps();$("#home").insertAdjacentHTML("afterbegin",`<option value="gps">${esc(gpsHome.place||"My location")}</option>`)}
     $("#home").value=homeId;sizeSelect();render();
   }catch(e){
     $("#stamp").textContent="No data yet";$("#stamp").classList.add("old");
@@ -289,7 +289,7 @@ function answer(){
   if(m.h!=null)bits.push(`${m.h}% humidity`);
   if((m.rain??0)>=0.2)bits.push(`${m.rain} mm rain today`);
   if(m.id==="gps"){
-    $("#here").innerHTML=`Here now, estimated: <b>${m.t.toFixed(1)}°</b> ±${m.unc.toFixed(1)}${sky(m)?`, ${sky(m)}`:""}${m.alt!=null?`, ${m.alt} m up`:""}. Main station used: ${esc(m.nearest.name)}${m.w!=null?`, wind there ${m.w<2?"calm":compass(m.wd)+" "+Math.round(m.w)+" km/h"}`:""}.`;
+    $("#here").innerHTML=`${m.place?`In ${esc(m.place)} now`:"Here now"}, estimated: <b>${m.t.toFixed(1)}°</b> ±${m.unc.toFixed(1)}${sky(m)?`, ${sky(m)}`:""}${m.alt!=null?`, ${m.alt} m up`:""}. Main station used: ${esc(m.nearest.name)}${m.w!=null?`, wind there ${m.w<2?"calm":compass(m.wd)+" "+Math.round(m.w)+" km/h"}`:""}.`;
   }else
   $("#here").innerHTML=`Here now: ${bits.join(", ")}. <span>Reading at ${hm(m.time)}${m.alt!=null?`, ${m.alt} m up`:""}.</span>`;
   const O=live().filter(s=>s.id!==m.id&&(s.alt??0)<1500);
@@ -451,8 +451,9 @@ $("#near").addEventListener("click",()=>{
     b.textContent="Checking your height…";
     here.alt=await groundHeight(here.lat,here.lon);
     const list=pickFor(here);if(!list.length){b.textContent="Use my location";return}
-    gpsHome=makeGpsHome(here);homeId="gps";store.set("mct-home","gps");store.set("mct-gps",JSON.stringify({lat:here.lat,lon:here.lon,alt:here.alt}));
-    if(!$('#home option[value="gps"]'))$("#home").insertAdjacentHTML("afterbegin",'<option value="gps">My location</option>');
+    here.name=(await placeName(here.lat,here.lon))?.place||null;
+    gpsHome=makeGpsHome(here);homeId="gps";store.set("mct-home","gps");store.set("mct-gps",JSON.stringify({lat:here.lat,lon:here.lon,alt:here.alt,name:here.name}));
+    $('#home option[value="gps"]')?.remove();$("#home").insertAdjacentHTML("afterbegin",`<option value="gps">${esc(gpsHome.place||"My location")}</option>`);
     $("#home").value="gps";sizeSelect();
     if(youMarker){youMarker.remove();youMarker=null}
     b.textContent="Use my location";render();showMatch(here,list);
@@ -493,25 +494,43 @@ function estimate(p){
   const sky=Object.keys(votes).sort((a,b)=>votes[b]-votes[a])[0]||null;
   return{est,unc,b,parts:parts.sort((a,b)=>b.w-a.w).map(c=>({...c,share:c.w/W})),sky};
 }
+// town/village name for a point (OpenStreetMap Nominatim; one lookup per tap, cached)
+const placeCache=new Map();
+async function placeName(lat,lon){
+  const k=lat.toFixed(3)+","+lon.toFixed(3);if(placeCache.has(k))return placeCache.get(k);
+  let out=null;
+  try{const c=new AbortController();setTimeout(()=>c.abort(),5000);
+    const j=await(await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${lat}&lon=${lon}&zoom=14&addressdetails=1&accept-language=es`,{signal:c.signal})).json();
+    const a=j?.address||{};
+    const place=a.village||a.town||a.hamlet||a.suburb||a.neighbourhood||a.city_district||a.city||a.locality||a.isolated_dwelling||null;
+    const muni=a.municipality||a.city||a.town||a.county||null;
+    if(place)out={place,muni:muni&&muni!==place?muni:null};
+  }catch(e){}
+  placeCache.set(k,out);return out;
+}
 let pin=null,pinMarker=null;
 function pinPanelHtml(){
   const p=pin,e=p.e,m=me(),d=m&&!p.you?e.est-m.t:null;
   const rows=e.parts.slice(0,5).map(c=>`<tr><td>${esc(c.s.name)}<small>${c.d.toFixed(1)} km · ${c.s.alt} m</small></td><td>${c.s.t.toFixed(1)}°</td><td>${c.tadj.toFixed(1)}°</td><td>${Math.round(c.share*100)}%</td></tr>`).join("");
-  return`<div class="ph"><div><h2 id="pn">${p.you?"You are here":"Your pin"}</h2><div class="z">${p.alt!=null?`Ground height about ${Math.round(p.alt)} m`:"Ground height unknown"} · ${p.lat.toFixed(3)}, ${p.lon.toFixed(3)}</div></div><button class="x" id="px" aria-label="Close">×</button></div>
+  return`<div class="ph"><div><h2 id="pn">${esc(pinTitle(p))}</h2><div class="z">${p.name?.muni?esc(p.name.muni)+" · ":""}${p.alt!=null?`about ${Math.round(p.alt)} m up`:"height unknown"}${p.you?" · your location":""}</div></div><button class="x" id="px" aria-label="Close">×</button></div>
   <div class="hero"><svg viewBox="0 0 32 32" aria-hidden="true">${ICON[e.sky]||ICON.none}</svg><div class="tt num">${e.est.toFixed(1)}°</div><div class="sk">Estimated, ±${e.unc.toFixed(1)}°<small>${e.sky?`Nearby stations: ${SKY[e.sky].toLowerCase()}`:""}</small></div></div>
   ${d!=null?`<p class="vs num ${d>=0?"warm":"cool"}">${d>=0?"+":"−"}${Math.abs(d).toFixed(1)}° compared with ${esc(m.name)}</p>`:""}
   <div class="blk"><h3>How it's worked out</h3><p style="margin:0 0 8px;font-size:15px">Each nearby station's reading is adjusted to this height using how fast it's cooling with height right now (<b class="num">${(-e.b*100).toFixed(2)}° per 100 m</b>), then blended: closer stations, similar heights and the same side of the island count most.</p>
   <table class="num" style="font-size:14px"><thead><tr><th>Station</th><th>Reads</th><th>At pin height</th><th>Weight</th></tr></thead><tbody>${rows}</tbody></table></div>
   <div class="blk" style="color:var(--mute);font-size:14px">This is an estimate, not a measurement. It's least reliable far from stations, in deep valleys, and when cloud sits on the slopes.</div>`;
 }
+function pinTitle(p){const n=p.name?.place;return n?(p.you?`You're in ${n}`:n):p.e?`Near ${p.e.parts[0].s.name}`:(p.you?"You are here":"Your pin")}
 async function dropPin(lat,lon,you=false,knownAlt){
-  pin={lat,lon,alt:null,e:null,you};
+  pin={lat,lon,alt:null,e:null,you,name:null};
   if(pinMarker)pinMarker.remove();
   pinMarker=L.marker([lat,lon],{icon:L.divIcon({html:'<span class="pin"></span>',className:"",iconSize:[0,0]}),zIndexOffset:3000,interactive:false}).addTo(map);
   const P=$("#panel");if(!openId)lastFocus=document.activeElement;openId="pin";
   P.innerHTML=`<div class="ph"><div><h2 id="pn">${you?"You are here":"Your pin"}</h2><div class="z">Checking ground height…</div></div><button class="x" id="px" aria-label="Close">×</button></div>`;
   $("#px").onclick=closePanel;P.classList.add("open");P.setAttribute("aria-hidden","false");P.scrollTop=0;drawMap();
-  const here={lat,lon};pin.alt=knownAlt!==undefined?knownAlt:await groundHeight(lat,lon);
+  const here={lat,lon};
+  const [alt,name]=await Promise.all([knownAlt!==undefined?Promise.resolve(knownAlt):groundHeight(lat,lon),placeName(lat,lon)]);
+  if(!pin||pin.lat!==lat||pin.lon!==lon)return;
+  pin.alt=alt;pin.name=name;
   if(!pin||pin.lat!==lat||pin.lon!==lon)return;
   pin.e=estimate({...here,alt:pin.alt});
   P.innerHTML=pinPanelHtml();$("#px").onclick=closePanel;
@@ -519,7 +538,7 @@ async function dropPin(lat,lon,you=false,knownAlt){
 }
 function makeGpsHome(g){ // a virtual station at the user's position, from the estimate
   const e=estimate(g),near=e.parts[0].s;
-  return{id:"gps",src:"Estimate",code:"",name:"My location",muni:"",lat:g.lat,lon:g.lon,alt:g.alt!=null?Math.round(g.alt):null,
+  return{id:"gps",src:"Estimate",code:"",name:g.name?`${g.name} (my location)`:"My location",place:g.name||null,muni:"",lat:g.lat,lon:g.lon,alt:g.alt!=null?Math.round(g.alt):null,
     zone:"estimated from nearby stations",time:near.time,t:Math.round(e.est*10)/10,unc:e.unc,sky:e.sky,
     h:near.h,w:near.w,wd:near.wd,rad:null,rain:null,rain1h:null,clear:null,tmin:null,tmax:null,spark:[],nearest:near,est:e,g};
 }
