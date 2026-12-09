@@ -478,16 +478,26 @@ def metar():
 
 # ---------------------------------------------------------------- AEMET
 def aemet():
-    key = "".join(os.environ.get("AEMET_API_KEY", "").split())  # drop line breaks from copy-paste
-    if not key:
+    raw_key = "".join(os.environ.get("AEMET_API_KEY", "").split())  # drop line breaks from copy-paste
+    if not raw_key:
         return []
-    meta = get_json("https://opendata.aemet.es/opendata/api/observacion/convencional/todas", {"api_key": key})
+    import re
+    tokens = re.findall(r"eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+", raw_key)  # AEMET keys are JWTs
+    key = tokens[0] if tokens else raw_key
+    log(f"AEMET: secret is {len(raw_key)} chars; found {len(tokens)} key-shaped token(s); using {len(key)} chars"
+        + (f"; distinct tokens: {len(set(tokens))}" if tokens else "; starts with " + repr(raw_key[:3])))
+    meta = (get_json("https://opendata.aemet.es/opendata/api/observacion/convencional/todas", {"api_key": key})
+            or get_json("https://opendata.aemet.es/opendata/api/observacion/convencional/todas?api_key=" + urllib.parse.quote(key)))
     if not meta or not meta.get("datos"):
         try:  # say why, without ever printing the key
             c = http.client.HTTPSConnection("opendata.aemet.es", timeout=40)
-            c.request("GET", "/opendata/api/observacion/convencional/todas", headers={"api_key": key, "User-Agent": UA, "Accept": "application/json"})
-            r = c.getresponse()
-            log("AEMET reply:", r.status, r.read()[:300].decode("latin-1").replace(key, "***"), f"(key length {len(key)})")
+            for how, path, hdr in (("header", "/opendata/api/observacion/convencional/todas", {"api_key": key}),
+                                   ("query", "/opendata/api/observacion/convencional/todas?api_key=" + urllib.parse.quote(key), {}),
+                                   ("no key", "/opendata/api/observacion/convencional/todas", {})):
+                c = http.client.HTTPSConnection("opendata.aemet.es", timeout=40)
+                c.request("GET", path, headers={"User-Agent": UA, "Accept": "application/json", **hdr})
+                r = c.getresponse()
+                log(f"AEMET probe ({how}):", r.status, r.read()[:160].decode("latin-1").replace(key, "***").replace("\n", " "))
         except Exception as e:
             log("AEMET probe failed:", e)
         log("AEMET: no data link:", (meta or {}).get("estado"), (meta or {}).get("descripcion"))
