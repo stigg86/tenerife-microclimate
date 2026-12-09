@@ -491,13 +491,14 @@ def aemet():
     if not meta or not meta.get("datos"):
         try:  # say why, without ever printing the key
             c = http.client.HTTPSConnection("opendata.aemet.es", timeout=40)
-            for how, path, hdr in (("header", "/opendata/api/observacion/convencional/todas", {"api_key": key}),
-                                   ("query", "/opendata/api/observacion/convencional/todas?api_key=" + urllib.parse.quote(key), {}),
-                                   ("no key", "/opendata/api/observacion/convencional/todas", {})):
+            for how, ua in (("curl UA", "curl/8.5.0"), ("browser UA", "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36"), ("no UA", None)):
                 c = http.client.HTTPSConnection("opendata.aemet.es", timeout=40)
-                c.request("GET", path, headers={"User-Agent": UA, "Accept": "application/json", **hdr})
+                h = {"Accept": "application/json", "api_key": key, "cache-control": "no-cache"}
+                if ua:
+                    h["User-Agent"] = ua
+                c.request("GET", "/opendata/api/observacion/convencional/todas", headers=h)
                 r = c.getresponse()
-                log(f"AEMET probe ({how}):", r.status, r.read()[:160].decode("latin-1").replace(key, "***").replace("\n", " "))
+                log(f"AEMET probe ({how}):", r.status, r.read()[:200].decode("latin-1").replace(key, "***").replace("\n", " "))
         except Exception as e:
             log("AEMET probe failed:", e)
         log("AEMET: no data link:", (meta or {}).get("estado"), (meta or {}).get("descripcion"))
