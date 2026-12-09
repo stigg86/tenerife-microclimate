@@ -40,6 +40,7 @@ jobs:
         run: |
           mkdir -p _site/data
           cp index.html _site/
+          if [ -d places ]; then cp -r places _site/; fi
           python scripts/fetch_stations.py _site/data/latest.json
 
       - name: Bundle Leaflet with the site

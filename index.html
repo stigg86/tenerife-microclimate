@@ -50,6 +50,18 @@ a{color:var(--link)}
 #here{margin:12px 0 0;color:var(--mute);font-size:17px;max-width:70ch}
 #here b{color:var(--ink);font-weight:600}
 #near{font:inherit;font-size:15px;background:none;border:0;color:var(--link);text-decoration:underline;text-underline-offset:3px;cursor:pointer;padding:10px 0;min-height:44px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.find{position:relative;max-width:520px;margin:4px 0 14px}
+#town{width:100%;font:inherit;font-size:17px;padding:12px 14px 12px 40px;min-height:48px;border:1.5px solid var(--ink);border-radius:3px;background:var(--bg);color:var(--ink);
+ background-image:radial-gradient(circle at 17px 21px,transparent 6px,currentColor 6.5px,currentColor 8px,transparent 8.5px),linear-gradient(45deg,transparent 46%,currentColor 46%,currentColor 54%,transparent 54%);
+ background-size:100% 100%,8px 8px;background-position:0 0,23px 27px;background-repeat:no-repeat}
+#town:focus-visible{outline:3px solid var(--you);outline-offset:0}
+#townlist{position:absolute;z-index:1500;left:0;right:0;top:100%;margin:2px 0 0;padding:0;list-style:none;background:var(--bg);border:1.5px solid var(--ink);border-radius:3px;box-shadow:0 8px 24px rgba(0,0,0,.2);max-height:min(60vh,380px);overflow-y:auto}
+#townlist li{padding:11px 14px;cursor:pointer;display:flex;justify-content:space-between;gap:12px;align-items:baseline;border-bottom:1px solid var(--rule)}
+#townlist li:last-child{border-bottom:0}
+#townlist li[aria-selected=true],#townlist li:hover{background:var(--soft)}
+#townlist li span{color:var(--mute);font-size:14px;white-space:nowrap}
+#townlist li.none{color:var(--mute);cursor:default}
 #nearnote{margin:0 0 6px;color:var(--mute);font-size:15px;max-width:70ch}#nearnote:empty{display:none}
 #nearnote b{color:var(--ink)}
 #nearnote button{font:inherit;font-size:14px;background:none;border:1px solid var(--rule);border-radius:3px;color:var(--ink);padding:6px 10px;margin:6px 6px 0 0;min-height:36px;cursor:pointer}
@@ -81,6 +93,12 @@ a{color:var(--link)}
   <p id="here" class="num"><span class="sk-line" style="width:88%"></span><span class="sk-line" style="width:55%"></span></p>
   <button id="near" type="button" data-t="useLoc">Use my location</button>
   <p id="nearnote" class="num" aria-live="polite"></p>
+  <div class="find" role="search">
+    <label for="town" class="sr" data-t="searchLabel">Search a town, village or peak</label>
+    <input id="town" type="search" autocomplete="off" spellcheck="false" placeholder="Search a town, village or peak" data-tp="searchPh"
+      role="combobox" aria-expanded="false" aria-controls="townlist" aria-autocomplete="list">
+    <ul id="townlist" role="listbox" hidden></ul>
+  </div>
 </section>
 
 <style>
@@ -314,7 +332,8 @@ en:{
  mapFail:"The map couldn't load. Check your connection and reload.",
  hereNow:"Here now",readingAt:"Reading at",mUp:a=>`${a} m up`,calm:"calm",Calm:"Calm",wind:(d,v)=>`wind ${d} ${v} km/h`,hum:h=>`${h}% humidity`,rainToday:r=>`${r} mm rain today`,
  inPlaceNow:p=>`In ${p} now`,estimated:"estimated",mainStation:"Main station used",windThere:"wind there",
- betterTitle:"Where's better right now",warmest:"Warmest within reach",sunniest:"Sunniest",leastWind:"Least wind",driest:"Driest air",onMap:"On map →",
+ noEst:"Not enough station readings to estimate this spot right now.",betterTitle:"Where's better right now",searchLabel:"Search a town, village or peak",searchPh:"Search a town, village or peak",noMatch:"No place with that name in Tenerife",
+ kind:{city:"City",town:"Town",village:"Village",suburb:"District",quarter:"District",hamlet:"Hamlet",neighbourhood:"Neighbourhood",locality:"Area",peak:"Peak",beach:"Beach"},warmest:"Warmest within reach",sunniest:"Sunniest",leastWind:"Least wind",driest:"Driest air",onMap:"On map →",
  key_t:"Temperature",key_rad:"Sunshine",key_w:"Wind",key_h:"Humidity",key_rain:"Rain since midnight",
  sky:{sun:"Sunny",partly:"Sunny spells",cloud:"Cloudy",rain:"Raining",fog:"In the cloud (fog)",night:"Night",none:"No light sensor"},
  close:"Close",noSky:"No sky reading",reported:x=>`Reported: ${x}`,fogWhy:h=>`Humidity ${h}% with little light`,clearWhy:c=>`Sunlight is ${c}% of a clear sky`,
@@ -350,7 +369,8 @@ es:{
  mapFail:"No se pudo cargar el mapa. Comprueba tu conexión y recarga.",
  hereNow:"Ahora aquí",readingAt:"Lectura a las",mUp:a=>`a ${a} m`,calm:"en calma",Calm:"En calma",wind:(d,v)=>`viento ${d} ${v} km/h`,hum:h=>`humedad ${h}%`,rainToday:r=>`${r} mm de lluvia hoy`,
  inPlaceNow:p=>`En ${p} ahora`,estimated:"estimado",mainStation:"Estación principal usada",windThere:"viento allí",
- betterTitle:"Dónde se está mejor ahora",warmest:"Lo más cálido cerca",sunniest:"Lo más soleado",leastWind:"Menos viento",driest:"Aire más seco",onMap:"En el mapa →",
+ noEst:"Ahora mismo no hay suficientes lecturas para estimar este punto.",betterTitle:"Dónde se está mejor ahora",searchLabel:"Busca un pueblo, barrio o montaña",searchPh:"Busca un pueblo, barrio o montaña",noMatch:"No hay ningún lugar con ese nombre en Tenerife",
+ kind:{city:"Ciudad",town:"Pueblo",village:"Pueblo",suburb:"Barrio",quarter:"Barrio",hamlet:"Caserío",neighbourhood:"Barrio",locality:"Zona",peak:"Montaña",beach:"Playa"},warmest:"Lo más cálido cerca",sunniest:"Lo más soleado",leastWind:"Menos viento",driest:"Aire más seco",onMap:"En el mapa →",
  key_t:"Temperatura",key_rad:"Sol",key_w:"Viento",key_h:"Humedad",key_rain:"Lluvia desde medianoche",
  sky:{sun:"Soleado",partly:"Sol y nubes",cloud:"Nublado",rain:"Lloviendo",fog:"Dentro de la nube (niebla)",night:"Noche",none:"Sin sensor de luz"},
  close:"Cerrar",noSky:"Sin dato del cielo",reported:x=>`Observado: ${x}`,fogWhy:h=>`Humedad del ${h}% con poca luz`,clearWhy:c=>`La luz solar es el ${c}% de la de un cielo despejado`,
@@ -615,7 +635,7 @@ function table(){
   document.querySelectorAll("th button").forEach(b=>{if(b.dataset.s===sortKey)b.dataset.on=sortDir>0?"up":"";else delete b.dataset.on});
 }
 
-function render(){answer();drawMap();section();table();if(openId==="pin"&&pin&&pin.e){pin.e=estimate(pin);$("#panel").innerHTML=pinPanelHtml();$("#px").onclick=closePanel;return}if(openId&&S.some(x=>x.id===openId)&&$("#panel").classList.contains("open")){$("#panel").innerHTML=panelHtml(S.find(x=>x.id===openId));bindPanel(openId)}}
+function render(){answer();drawMap();section();table();if(openId==="pin"&&pin&&pin.e){pin.e=estimate(pin)||pin.e;$("#panel").innerHTML=pinPanelHtml();$("#px").onclick=closePanel;return}if(openId&&S.some(x=>x.id===openId)&&$("#panel").classList.contains("open")){$("#panel").innerHTML=panelHtml(S.find(x=>x.id===openId));bindPanel(openId)}}
 function focusOn(id){const mk=markers.find(m=>m.sid===id);if(!mk)return;map.setView(mk.getLatLng(),12);openPanel(id)}
 
 document.querySelectorAll(".bases button").forEach(b=>b.addEventListener("click",()=>setBase(b.dataset.b)));
@@ -652,7 +672,8 @@ $("#near").addEventListener("click",()=>{
     here.alt=await groundHeight(here.lat,here.lon);
     const list=pickFor(here);if(!list.length){b.textContent=t("useLoc");return}
     here.name=(await placeName(here.lat,here.lon))?.place||null;
-    gpsHome=makeGpsHome(here);homeId="gps";store.set("mct-home","gps");store.set("mct-gps",JSON.stringify({lat:here.lat,lon:here.lon,alt:here.alt,name:here.name}));
+    const gh=makeGpsHome(here);if(!gh){b.textContent=t("useLoc");return}
+    gpsHome=gh;homeId="gps";store.set("mct-home","gps");store.set("mct-gps",JSON.stringify({lat:here.lat,lon:here.lon,alt:here.alt,name:here.name}));
     $('#home option[value="gps"]')?.remove();$("#home").insertAdjacentHTML("afterbegin",`<option value="gps">${esc(gpsHome.place||t("myLoc"))}</option>`);
     $("#home").value="gps";sizeSelect();
     if(youMarker){youMarker.remove();youMarker=null}
@@ -673,7 +694,9 @@ function lapse(list){ // °C per metre from current readings (least squares), ke
   return Math.max(-0.010,Math.min(-0.003,sxy/sxx));
 }
 function estimate(p){
-  const L=live().filter(s=>s.t!=null&&s.alt!=null);
+  let L=live().filter(s=>s.t!=null&&s.alt!=null);
+  if(L.length<3)L=S.filter(s=>s.t!=null&&s.alt!=null); // all stations late: use their last readings
+  if(!L.length)return null;
   const all=L.map(s=>({s,d:km(s,p)})).sort((a,b)=>a.d-b.d);
   const region=all.filter(c=>c.d<=25).map(c=>c.s);
   const b=lapse(region.length>=6?region:L);
@@ -689,7 +712,8 @@ function estimate(p){
   });
   const W=parts.reduce((a,c)=>a+c.w,0),est=parts.reduce((a,c)=>a+c.w*c.tadj,0)/W;
   const spread=Math.sqrt(parts.reduce((a,c)=>a+c.w*(c.tadj-est)**2,0)/W);
-  const unc=Math.max(0.5,spread+0.12*parts[0].d+(p.alt==null?1:0));
+  const top=Math.max(...L.map(s=>s.alt)),above=p.alt!=null?Math.max(0,p.alt-top):0; // beyond the highest station = extrapolating
+  const unc=Math.max(0.5,spread+0.12*parts[0].d+(p.alt==null?1:0)+above/500*0.7);
   const votes={};for(const c of parts)if(c.s.sky)votes[c.s.sky]=(votes[c.s.sky]||0)+c.w;
   const sky=Object.keys(votes).sort((a,b)=>votes[b]-votes[a])[0]||null;
   return{est,unc,b,parts:parts.sort((a,b)=>b.w-a.w).map(c=>({...c,share:c.w/W})),sky};
@@ -720,33 +744,71 @@ function pinPanelHtml(){
   <div class="blk" style="color:var(--mute);font-size:14px">${t("pinNote")}</div>`;
 }
 function pinTitle(p){const n=p.name?.place;return n?(p.you?t("youreIn",n):n):p.e?t("near",p.e.parts[0].s.name):(p.you?t("youHere"):t("yourPin"))}
-async function dropPin(lat,lon,you=false,knownAlt){
-  pin={lat,lon,alt:null,e:null,you,name:null};
+async function dropPin(lat,lon,you=false,knownAlt,knownName){
+  pin={lat,lon,alt:null,e:null,you,name:knownName||null};
   if(pinMarker)pinMarker.remove();
   pinMarker=L.marker([lat,lon],{icon:L.divIcon({html:'<span class="pin"></span>',className:"",iconSize:[0,0]}),zIndexOffset:3000,interactive:false}).addTo(map);
   const P=$("#panel");if(!openId)lastFocus=document.activeElement;openId="pin";
   P.innerHTML=`<div class="ph"><div><h2 id="pn">${you?t("youHere"):t("yourPin")}</h2><div class="z">${t("checkingGround")}</div></div><button class="x" id="px" aria-label="${t("close")}">×</button></div>`;
   $("#px").onclick=closePanel;P.classList.add("open");P.setAttribute("aria-hidden","false");P.scrollTop=0;drawMap();
   const here={lat,lon};
-  const namePromise=placeName(lat,lon);
+  const namePromise=knownName?Promise.resolve(null):placeName(lat,lon);
   const alt=knownAlt!==undefined?knownAlt:await groundHeight(lat,lon);
   if(!pin||pin.lat!==lat||pin.lon!==lon)return;
   pin.alt=alt;
   namePromise.then(n=>{if(pin&&pin.lat===lat&&pin.lon===lon&&pin.e&&n){pin.name=n;$("#panel").innerHTML=pinPanelHtml();$("#px").onclick=closePanel}});
   if(!pin||pin.lat!==lat||pin.lon!==lon)return;
   pin.e=estimate({...here,alt:pin.alt});
+  if(!pin.e){P.innerHTML=`<div class="ph"><div><h2 id="pn">${esc(pinTitle(pin))}</h2><div class="z">${t("noEst")}</div></div><button class="x" id="px" aria-label="${t("close")}">×</button></div>`;$("#px").onclick=closePanel;return pin}
   P.innerHTML=pinPanelHtml();$("#px").onclick=closePanel;
   return pin;
 }
 function makeGpsHome(g){ // a virtual station at the user's position, from the estimate
-  const e=estimate(g),near=e.parts[0].s;
+  const e=estimate(g);if(!e)return null;const near=e.parts[0].s;
   return{id:"gps",src:"Estimate",code:"",get name(){return g.name?`${g.name} (${t("myLocTag")})`:t("myLoc")},place:g.name||null,muni:"",lat:g.lat,lon:g.lon,alt:g.alt!=null?Math.round(g.alt):null,
     get zone(){return t("estZone")},time:near.time,t:Math.round(e.est*10)/10,unc:e.unc,sky:e.sky,
     h:near.h,w:near.w,wd:near.wd,rad:null,rain:null,rain1h:null,clear:null,tmin:null,tmax:null,spark:[],nearest:near,est:e,g};
 }
-function refreshGps(){if(gpsHome)gpsHome=makeGpsHome(gpsHome.g)}
+function refreshGps(){if(gpsHome)gpsHome=makeGpsHome(gpsHome.g)||gpsHome}
 map.on?.("click",e=>{if(S.length)dropPin(e.latlng.lat,e.latlng.lng)});
-window.__mct={map,dropPin}; // used by the automated page check
+// ---- search a town, village or peak (local list, filtered on the device)
+let PLACES=null;
+const fold=x=>x.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9ñ ]+/g," ").replace(/\s+/g," ").trim();
+async function loadPlaces(){if(PLACES)return PLACES;try{const r=await fetch("places/places.json",{cache:"force-cache"});if(r.ok){const j=await r.json();PLACES=j.map(([n,la,lo,k,x])=>({n,la,lo,k,x,f:fold(n)}))}}catch(e){}
+  if(!PLACES)PLACES=S.map(s=>({n:s.name,la:s.lat,lo:s.lon,k:"station",x:s.alt,f:fold(s.name)}));return PLACES}
+const townIn=$("#town"),townList=$("#townlist");let townHits=[],townIdx=-1;
+function kindLabel(p){if(p.k==="station")return t("station");const k=t("kind")[p.k]||"";return p.k==="peak"&&p.x?`${k} · ${p.x.toLocaleString(lang==="es"?"es-ES":"en-GB")} m`:k}
+async function townSearch(){
+  const q=fold(townIn.value);if(q.length<2){townClose();return}
+  const P=await loadPlaces(),words=q.split(" ");
+  const score=p=>{if(p.f===q)return 0;if(p.f.startsWith(q))return 1;if(p.f.split(" ").some(w=>w.startsWith(q)))return 2;if(words.every(w=>p.f.includes(w)))return 3;return 9};
+  townHits=P.map((p,i)=>({p,s:score(p),i})).filter(h=>h.s<9).sort((a,b)=>a.s-b.s||a.i-b.i).slice(0,8).map(h=>h.p);
+  townIdx=townHits.length?0:-1;townDraw();
+}
+function townDraw(){
+  townList.innerHTML=townHits.length?townHits.map((p,i)=>`<li role="option" id="town-${i}" aria-selected="${i===townIdx}" data-i="${i}">${esc(p.n)}<span>${esc(kindLabel(p))}</span></li>`).join(""):`<li class="none" role="option" aria-disabled="true">${t("noMatch")}</li>`;
+  townList.hidden=false;townIn.setAttribute("aria-expanded","true");
+  if(townIdx>=0){townIn.setAttribute("aria-activedescendant","town-"+townIdx);townList.children[townIdx]?.scrollIntoView({block:"nearest"})}else townIn.removeAttribute("aria-activedescendant");
+}
+function townClose(){townList.hidden=true;townIn.setAttribute("aria-expanded","false");townIn.removeAttribute("aria-activedescendant");townHits=[];townIdx=-1}
+function townPick(p){
+  if(!p||!S.length)return;townClose();townIn.value=p.n;townIn.blur();
+  map.setView([p.la,p.lo],p.k==="city"||p.k==="town"?12:13);
+  $(".mapwrap").scrollIntoView({behavior:"smooth",block:"start"});
+  dropPin(p.la,p.lo,false,p.k==="peak"&&p.x?p.x:undefined,{place:p.n,muni:null});
+}
+let townT;townIn.addEventListener("input",()=>{clearTimeout(townT);townT=setTimeout(townSearch,80)});
+townIn.addEventListener("focus",()=>{loadPlaces();if(fold(townIn.value).length>=2)townSearch()});
+townIn.addEventListener("keydown",e=>{
+  if(townList.hidden&&e.key!=="Escape")return;
+  if(e.key==="ArrowDown"){e.preventDefault();townIdx=Math.min(townHits.length-1,townIdx+1);townDraw()}
+  else if(e.key==="ArrowUp"){e.preventDefault();townIdx=Math.max(0,townIdx-1);townDraw()}
+  else if(e.key==="Enter"){e.preventDefault();townPick(townHits[townIdx])}
+  else if(e.key==="Escape"){townClose()}
+});
+townList.addEventListener("pointerdown",e=>{const li=e.target.closest("li[data-i]");if(li){e.preventDefault();townPick(townHits[+li.dataset.i])}});
+document.addEventListener("pointerdown",e=>{if(!e.target.closest(".find"))townClose()});
+window.__mct={map,dropPin,townPick:n=>loadPlaces().then(P=>townPick(P.find(p=>fold(p.n)===fold(n))))}; // used by the automated page check
 $("#nearnote").addEventListener("click",e=>{const el=e.target.closest("button[data-id]");if(!el)return;homeId=el.dataset.id;$("#home").value=homeId;store.set("mct-home",homeId);sizeSelect();render();$("#nearnote").innerHTML=t("switched",esc(S.find(x=>x.id===homeId).name))});
 let lastGen=null,hasAp=false,hasAe=false;
 function stampText(){if(!lastGen)return;const ag=Math.round(ago(lastGen));
