@@ -1,0 +1,35 @@
+#!/usr/bin/env python3
+"""Open the live page in headless Chromium and print what a visitor would get."""
+import sys
+from playwright.sync_api import sync_playwright
+
+url = (sys.argv[1] if len(sys.argv) > 1 else "") or "https://stigg86.github.io/tenerife-microclimate/"
+with sync_playwright() as p:
+    b = p.chromium.launch()
+    for name, vp in (("phone", {"width": 390, "height": 844}), ("desktop", {"width": 1280, "height": 900})):
+        pg = b.new_page(viewport=vp)
+        errs, failed = [], []
+        pg.on("console", lambda m: m.type in ("error", "warning") and errs.append(f"{m.type}: {m.text}"))
+        pg.on("pageerror", lambda e: errs.append(f"pageerror: {e}"))
+        pg.on("requestfailed", lambda r: failed.append(f"{r.url[:110]} {r.failure}"))
+        pg.on("response", lambda r: r.status >= 400 and failed.append(f"{r.status} {r.url[:110]}"))
+        pg.goto(url, wait_until="networkidle", timeout=60000)
+        pg.locator("#map").scroll_into_view_if_needed()
+        pg.wait_for_timeout(4000)
+        info = pg.evaluate("""() => ({
+          leaflet: typeof L !== 'undefined' && !!L.version, version: window.L && L.version,
+          mapBox: (()=>{const r=document.querySelector('#map').getBoundingClientRect();return [Math.round(r.width),Math.round(r.height)]})(),
+          tilesLoaded: document.querySelectorAll('.leaflet-tile-loaded').length,
+          tilesTotal: document.querySelectorAll('.leaflet-tile').length,
+          markers: document.querySelectorAll('.st').length,
+          symbols: [...document.querySelectorAll('#ikey span')].map(e=>e.textContent),
+          stamp: document.querySelector('#stamp')?.textContent,
+          here: document.querySelector('#here')?.textContent?.slice(0,140),
+          mapMsg: document.querySelector('.mapmsg')?.textContent || null })""")
+        print(f"== {name}: {info}")
+        for e in errs[:15]:
+            print("  console", e)
+        for f in failed[:15]:
+            print("  failed ", f)
+        pg.screenshot(path=f"/tmp/{name}.png")
+    b.close()

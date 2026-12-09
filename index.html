@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Microclima Tenerife</title>
 <meta name="description" content="Live readings from Tenerife's weather stations. Say where you are and see where on the island it's warmer, sunnier or calmer right now.">
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="vendor/leaflet.css" onerror="this.onerror=null;this.href='https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css'">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&display=swap" rel="stylesheet">
 <style>
@@ -77,13 +77,15 @@ a{color:var(--link)}
 .key .lab{display:flex}
 .key .lab span{width:34px;font-size:12px}
 .key .t{margin-right:14px;color:var(--ink);font-weight:600}
-.st{position:absolute;transform:translate(-5px,-5px);display:flex;align-items:center;gap:3px;white-space:nowrap;pointer-events:auto}
-.st i{width:10px;height:10px;border-radius:50%;background:var(--c);border:1.5px solid #141210;flex:none}
-.st b{font:700 12.5px/1 Archivo,sans-serif;font-variation-settings:"wdth" 80;font-variant-numeric:tabular-nums;color:#141210;text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 2px #fff}
-.st.ae i{border-radius:1px}
-.st.old i{background:#fff;border-color:#8a857c}.st.old b{color:#8a857c}
-.st.you i{box-shadow:0 0 0 3px var(--you);width:12px;height:12px}
-.st.na i{background:#cfcac2}
+.st{position:absolute;transform:translate(-15px,-15px);display:flex;align-items:center;gap:1px;white-space:nowrap;pointer-events:auto}
+.st svg{width:30px;height:30px;flex:none;filter:drop-shadow(0 1px 1px rgba(0,0,0,.35))}
+.st b{font:700 12.5px/1 Archivo,sans-serif;font-variation-settings:"wdth" 80;font-variant-numeric:tabular-nums;color:#141210;background:#fff;padding:2px 4px 1px;border-radius:2px;border-bottom:3px solid var(--c);box-shadow:0 1px 2px rgba(0,0,0,.3)}
+.st.old{opacity:.5}.st.old b{border-bottom-color:#bbb}
+.st.you svg{border-radius:50%;box-shadow:0 0 0 3px var(--you);background:rgba(255,196,0,.25)}
+.st.ae b{border-radius:0}
+.mapmsg{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:20px;color:#141210;font-weight:600;z-index:600}
+.ikey{display:flex;flex-wrap:wrap;gap:4px 16px;padding-top:6px;font-size:13px;color:var(--mute)}
+.ikey span{display:inline-flex;align-items:center;gap:4px}.ikey svg{width:24px;height:24px}
 .leaflet-div-icon{background:none;border:0}
 .leaflet-container{font:inherit}
 .leaflet-popup-content-wrapper{border-radius:4px;box-shadow:0 2px 14px rgba(0,0,0,.25);background:var(--bg);color:var(--ink)}
@@ -108,6 +110,7 @@ a{color:var(--link)}
   </div></div>
   <div class="mapwrap"><div id="map"></div></div>
   <div class="w key num" id="key"></div>
+  <div class="w ikey" id="ikey"></div>
 </section>
 
 <style>
@@ -160,7 +163,8 @@ footer p{max-width:76ch;margin:0 0 8px}
   <p>Data: <a href="https://datos.tenerife.es/">Cabildo de Tenerife</a> (CC BY 4.0)<span id="aemc"></span>. Relief: Esri. Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors, © <a href="https://carto.com/attributions">CARTO</a>.</p>
 </footer>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="vendor/leaflet.js"></script>
+<script>window.L||document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"><\/script>')</script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -185,6 +189,11 @@ const colOf=(m,v)=>{const k=K[m];let i=0;while(i<k.steps.length-1&&v>=k.steps[i+
 
 let mode="t",S=[],markers=[],sortKey="t",sortDir=-1,homeId=store.get("mct-home"),filter="";
 
+if(typeof L==="undefined"){ // keep the rest of the page working without the map
+  $("#map").innerHTML='<div class="mapmsg">The map couldn\'t load. Check your connection and reload.</div>';
+  const M={setView:()=>M,fitBounds:()=>M,createPane:()=>({style:{}}),getPane:()=>({style:{}}),invalidateSize(){}};
+  window.L={map:()=>M,tileLayer:()=>({addTo(){}}),divIcon:o=>o,marker:()=>{const m={addTo:()=>m,bindPopup(){},remove(){},getLatLng(){},openPopup(){}};return m}};
+}
 const map=L.map("map",{zoomControl:true,scrollWheelZoom:false,attributionControl:true});
 // base: sea, coast, roads; relief shading multiplied over it; place names on top
 L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager_nolabels/{z}/{x}/{y}{r}.png",{maxZoom:16,subdomains:"abcd",attribution:"© OpenStreetMap © CARTO"}).addTo(map);
@@ -218,7 +227,7 @@ function sizeSelect(){const s=$("#home"),m=document.createElement("span");m.styl
 const live=()=>S.filter(s=>!s.old);
 const me=()=>S.find(s=>s.id===homeId);
 
-function sky(s){if(s.rad==null)return"";const day=live().some(x=>(x.rad??0)>80);if(!day)return"";return s.rad>=650?"full sun":s.rad>=350?"bright":s.rad>=150?"hazy or broken cloud":"under cloud"}
+function sky(s){return s.sky&&s.sky!=="night"?SKY[s.sky].toLowerCase():""}
 
 function answer(){
   const m=me();if(!m)return;
@@ -239,15 +248,32 @@ function answer(){
   $("#alts").innerHTML=L.map(([s,lbl,why])=>{const d=s.t-m.t;return`<li><button data-id="${esc(s.id)}"><span class="d num ${d>=0?"warm":"cool"}">${d>=0?"+":"−"}${Math.abs(d).toFixed(1)}°</span><span><span class="pl">${esc(s.name)}</span><br><span class="why">${esc(lbl)} · ${esc(why)}</span></span><span class="go">On map →</span></button></li>`}).join("");
 }
 
+function iconKey(){const seen=new Set(S.map(s=>s.sky||"none"));$("#ikey").innerHTML=["sun","partly","cloud","fog","rain","night","none"].filter(k=>seen.has(k)).map(k=>`<span>${icon(k)}${SKY[k]}</span>`).join("")}
 function keyBar(){
   const k=K[mode];
   $("#key").innerHTML=`<span class="t">${({t:"Temperature",rad:"Sunshine",w:"Wind",h:"Humidity",rain:"Rain since midnight"})[mode]}, ${k.name}</span><span><span class="sw">${k.cols.map(c=>`<span style="background:${c}"></span>`).join("")}</span><span class="lab">${k.steps.map(s=>`<span>${s}</span>`).join("")}</span></span>`;
 }
 
+// weather symbols, drawn to match the chart: flat fills, ink outline
+const INK='stroke="#141210" stroke-width="1.4" stroke-linejoin="round"';
+const CLOUD=(x=0,y=0,f="#fff")=>`<path transform="translate(${x} ${y})" d="M9 25h14.5a5 5 0 0 0 .4-10A7.2 7.2 0 0 0 10 15.6 4.8 4.8 0 0 0 9 25z" fill="${f}" ${INK}/>`;
+const SUN=(cx,cy,r)=>`<g ${INK}>${[0,45,90,135,180,225,270,315].map(a=>{const c=Math.cos(a*Math.PI/180),n=Math.sin(a*Math.PI/180);return`<line x1="${cx+c*(r+2.5)}" y1="${cy+n*(r+2.5)}" x2="${cx+c*(r+5.5)}" y2="${cy+n*(r+5.5)}" stroke-linecap="round"/>`}).join("")}<circle cx="${cx}" cy="${cy}" r="${r}" fill="#ffc400"/></g>`;
+const ICON={
+ sun:SUN(16,16,6.5),
+ partly:SUN(11.5,11,5)+CLOUD(3,3),
+ cloud:CLOUD(-1,-2,"#e9ecef")+CLOUD(1,2),
+ rain:CLOUD(0,-3,"#d9dde3")+`<g stroke="#2c62b0" stroke-width="2" stroke-linecap="round"><line x1="12" y1="25" x2="10.5" y2="29"/><line x1="17" y1="25" x2="15.5" y2="29"/><line x1="22" y1="25" x2="20.5" y2="29"/></g>`,
+ fog:CLOUD(0,-5,"#eef0f2")+`<g stroke="#8a857c" stroke-width="2.2" stroke-linecap="round"><line x1="6" y1="24" x2="24" y2="24"/><line x1="9" y1="28.5" x2="27" y2="28.5"/></g>`,
+ night:`<path d="M20.5 7.5a9 9 0 1 0 5 13.6A7.5 7.5 0 0 1 20.5 7.5z" fill="#f3ecd2" ${INK}/>`,
+ none:`<circle cx="16" cy="16" r="5" fill="#cfcac2" ${INK}/>`
+};
+const SKY={sun:"Sunny",partly:"Sunny spells",cloud:"Cloudy",rain:"Raining",fog:"In the cloud (fog)",night:"Night",none:"No light sensor"};
+const icon=k=>`<svg viewBox="0 0 32 32" aria-hidden="true">${ICON[k]||ICON.none}</svg>`;
 function plot(s){
-  const v=s[mode],cls=`st${s.src==="AEMET"?" ae":""}${s.old?" old":""}${s.id===homeId?" you":""}${v==null?" na":""}`;
-  const arrow=mode==="w"&&s.wd!=null?`<span style="display:inline-block;transform:rotate(${s.wd+180}deg);font-weight:700;color:#141210">↑</span>`:"";
-  return`<span class="${cls}" style="--c:${v==null?"#cfcac2":colOf(mode,v)}"><i></i>${arrow}<b>${v==null?"":K[mode].fmt(v)}</b></span>`;
+  const v=s[mode],cls=`st${s.src==="AEMET"?" ae":""}${s.old?" old":""}${s.id===homeId?" you":""}`;
+  const arrow=mode==="w"&&s.wd!=null?`<span style="display:inline-block;transform:rotate(${s.wd+180}deg)">↑</span>`:"";
+  const val=v==null?"–":K[mode].fmt(v)+(mode==="t"?"°":"");
+  return`<span class="${cls}" style="--c:${v==null?"#cfcac2":colOf(mode,v)}">${icon(s.sky)}<b>${arrow}${val}</b></span>`;
 }
 
 function popup(s){
@@ -258,14 +284,14 @@ function popup(s){
   const r=(a,b)=>b==null||b===""?"":`<dt>${a}</dt><dd>${b}</dd>`;
   const m=me(),d=m&&s.id!==m.id?s.t-m.t:null;
   return`<div class="pop"><h3>${esc(s.name)}</h3><div class="z">${esc(s.zone)}${s.alt!=null?` · ${s.alt} m`:""} · ${esc(s.src)}</div>
-  <div class="big num">${s.t.toFixed(1)}°</div>${d!=null?`<div class="num ${d>=0?"warm":"cool"}">${d>=0?"+":"−"}${Math.abs(d).toFixed(1)}° vs ${esc(m.name)}</div>`:""}
-  <dl class="num">${r("Today",s.tmin!=null?`${s.tmin}° to ${s.tmax}°`:null)}${r("Sun",s.rad!=null?`${s.rad} W/m²`:null)}${r("Wind",s.w!=null?`${compass(s.wd)} ${Math.round(s.w)} km/h`:null)}${r("Humidity",s.h!=null?s.h+"%":null)}${r("Rain today",s.rain!=null?s.rain+" mm":null)}${r("Reading",hm(s.time)+(s.old?", late":""))}</dl>${sv}</div>`;
+  <div style="display:flex;align-items:center;gap:8px"><svg viewBox="0 0 32 32" width="44" height="44">${ICON[s.sky]||ICON.none}</svg><div class="big num">${s.t.toFixed(1)}°</div></div><div style="font-weight:600">${SKY[s.sky]||""}${s.clear!=null&&s.sky!=="night"?` <span style="color:var(--mute);font-weight:400">· light ${s.clear}% of a clear sky</span>`:""}</div>${d!=null?`<div class="num ${d>=0?"warm":"cool"}">${d>=0?"+":"−"}${Math.abs(d).toFixed(1)}° vs ${esc(m.name)}</div>`:""}
+  <dl class="num">${r("Today",s.tmin!=null?`${s.tmin}° to ${s.tmax}°`:null)}${r("Sun",s.rad!=null?`${s.rad} W/m²`:null)}${r("Wind",s.w!=null?`${compass(s.wd)} ${Math.round(s.w)} km/h`:null)}${r("Humidity",s.h!=null?s.h+"%":null)}${r("Rain last hour",s.rain1h?s.rain1h+" mm":null)}${r("Rain today",s.rain!=null?s.rain+" mm":null)}${r("Reading",hm(s.time)+(s.old?", late":""))}</dl>${sv}</div>`;
 }
 
 function drawMap(){
   markers.forEach(m=>m.remove());
   markers=S.map(s=>{const mk=L.marker([s.lat,s.lon],{icon:L.divIcon({html:plot(s),className:"",iconSize:[0,0]}),zIndexOffset:s.id===homeId?1000:s.old?-500:0,title:s.name}).addTo(map);mk.bindPopup(()=>popup(s),{maxWidth:280});mk.sid=s.id;return mk});
-  keyBar();
+  keyBar();iconKey();
 }
 
 const svg=$("#sec");

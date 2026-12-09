@@ -188,6 +188,44 @@ def nice(s):
     return " ".join(w if (i and w in small) else w[:1].upper() + w[1:] for i, w in enumerate(words))
 
 
+def sun_elevation(lat, lon, t):
+    """Solar elevation in degrees (NOAA approximation), t in UTC."""
+    doy = t.timetuple().tm_yday
+    hour = t.hour + t.minute / 60
+    g = 2 * math.pi / 365 * (doy - 1 + (hour - 12) / 24)
+    decl = (0.006918 - 0.399912 * math.cos(g) + 0.070257 * math.sin(g) - 0.006758 * math.cos(2 * g)
+            + 0.000907 * math.sin(2 * g) - 0.002697 * math.cos(3 * g) + 0.00148 * math.sin(3 * g))
+    eqt = 229.18 * (0.000075 + 0.001868 * math.cos(g) - 0.032077 * math.sin(g)
+                    - 0.014615 * math.cos(2 * g) - 0.040849 * math.sin(2 * g))
+    ha = math.radians((hour * 60 + eqt + 4 * lon) / 4 - 180)
+    la = math.radians(lat)
+    cz = math.sin(la) * math.sin(decl) + math.cos(la) * math.cos(decl) * math.cos(ha)
+    return math.degrees(math.asin(max(-1, min(1, cz))))
+
+
+def sky_of(lat, lon, t, rad, hum, rain1h):
+    """Weather symbol from measurements: rain > fog > sun/partly/cloud, or night."""
+    if rain1h is not None and rain1h >= 0.2:
+        return "rain", None
+    elev = sun_elevation(lat, lon, t) if t else -90
+    ratio = None
+    if rad is not None and elev > 3:
+        s = math.sin(math.radians(elev))
+        clear = 1098 * s * math.exp(-0.057 / s)  # Haurwitz clear-sky irradiance
+        ratio = rad / clear if clear > 20 else None
+    if hum is not None and hum >= 97 and (ratio is None or ratio < 0.35):
+        return "fog", ratio
+    if elev <= 3:
+        return "night", None
+    if ratio is None:
+        return None, None
+    if ratio >= 0.7:
+        return "sun", ratio
+    if ratio >= 0.35:
+        return "partly", ratio
+    return "cloud", ratio
+
+
 def fix_article(s):
     """'Victoria de Acentejo (la)' -> 'La Victoria de Acentejo'."""
     import re
@@ -344,6 +382,12 @@ def cabildo():
                 rain = rain_series[-1] - rain_series[0]
             rain = round(rain, 1) if rain < 500 else None
 
+        rain1h_s = [v for (ts, v) in data.get("RAIN", ([], ""))[0] if ts > tt - timedelta(minutes=60)]
+        rain1h = sum(v for v in rain1h_s if v > 0) if rain1h_s else None
+        if rain1h is not None and rain1h > 50:  # running-total sensor: use the increase
+            rain1h = rain1h_s[-1] - rain1h_s[0]
+        rad_now = rad if rad is not None and rad_t and rad_t > tt - timedelta(hours=1) else None
+        sky, clear_ratio = sky_of(lat, lon, tt, rad_now, h, rain1h)
         code = str(st.get("name") or st.get("weatherstation_name") or sid)
         muni = st.get("municipality_name") or st.get("municipality")
         muni_s = fix_article(nice(muni if isinstance(muni, str) else ""))
@@ -359,7 +403,8 @@ def cabildo():
             "t": round(t, 1), "h": round(h) if h is not None else None,
             "w": round(w, 1) if w is not None else None, "wd": round(wd) if wd is not None else None,
             "rad": round(rad) if rad is not None and rad_t and rad_t > tt - timedelta(hours=1) else None,
-            "rain": rain,
+            "rain": rain, "rain1h": round(rain1h, 1) if rain1h is not None else None,
+            "sky": sky, "clear": round(clear_ratio * 100) if clear_ratio is not None else None,
             "tmin": round(min(temp_today), 1) if temp_today else None,
             "tmax": round(max(temp_today), 1) if temp_today else None,
             "spark": spark,
@@ -401,6 +446,8 @@ def aemet():
             "w": round(w * 3.6, 1) if w is not None else None,
             "wd": round(num(r.get("dv"))) if num(r.get("dv")) is not None else None,
             "rad": None, "rain": round(sum(rain), 1) if rain else None,
+            "rain1h": num(r.get("prec")),
+            "sky": sky_of(lat, lon, tt, None, num(r.get("hr")), num(r.get("prec")))[0], "clear": None,
             "tmin": min(temps) if temps else None, "tmax": max(temps) if temps else None,
             "spark": [[parse_time(x.get("fint")).strftime("%Y-%m-%dT%H:%MZ"), num(x.get("ta"))]
                       for x in rs[-12:] if parse_time(x.get("fint")) and num(x.get("ta")) is not None],
