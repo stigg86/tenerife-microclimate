@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tenerife Microclimates Live</title>
+<meta name="description" content="Live readings from Tenerife's weather stations on one map. See what the weather is doing on the other side of the island right now.">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@800&family=Red+Hat+Text:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a forecaster's live ops board. IDEA: the island as a weather chart.
+   PICTURE: full-width station map. COLOUR/TYPE: navy, blue-teal-yellow-red scale; Red Hat.
+   LAYOUT: headline, map, "where's better than here" ranking, sources. */
+:root{color-scheme:dark;--bg:#0b1433;--bg2:#111d45;--line:#24306a;--ink:#eef1ff;--mute:#a9b2dd;--acc:#f7e463}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Red Hat Text",system-ui,sans-serif;overflow-x:clip}
+h1,h2,.big{font-family:"Red Hat Display",system-ui,sans-serif;font-weight:800;line-height:1.05;margin:0;text-wrap:balance}
+.band{padding:clamp(18px,3vw,36px) max(4vw,14px)}
+.wrap{max-width:1240px;margin:0 auto}
+button,select{font:inherit;font-size:16px;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--bg2);color:var(--ink);padding:0 14px;cursor:pointer}
+button:focus-visible,select:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+button[aria-pressed=true]{background:var(--acc);color:#0b1433;border-color:var(--acc);font-weight:700}
+.up{color:#f7a463}.dn{color:#7fd8ff}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+.top{display:flex;flex-wrap:wrap;gap:12px 28px;align-items:end;justify-content:space-between;padding-bottom:10px}
+h1{font-size:clamp(30px,4.5vw,48px)}
+#lede{font-size:17px;color:var(--mute);max-width:64ch;margin:8px 0 0}
+#lede b{color:var(--ink)}
+.stamp{font-size:14px;color:var(--mute)}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:#4fc1c6;margin-right:6px;animation:p 2s infinite}
+.dot.old{background:#e8452c;animation:none}
+@keyframes p{50%{opacity:.3}}
+
+.mapbox{position:relative;height:min(70vh,660px);min-height:400px;border-block:1px solid var(--line)}
+#map{position:absolute;inset:0;background:#081030}
+.modes{position:absolute;z-index:500;top:12px;left:12px;right:60px;display:flex;flex-wrap:wrap;gap:8px;pointer-events:none}
+.modes button{pointer-events:auto;background:rgba(11,20,51,.9)}
+.legend{position:absolute;z-index:500;left:12px;bottom:14px;width:min(420px,calc(100% - 24px));background:rgba(11,20,51,.9);border-radius:10px;padding:8px 12px;font-size:13px}
+.legend .bar{height:10px;border-radius:5px;margin:4px 0}
+.legend .ends{display:flex;justify-content:space-between;color:var(--mute)}
+.pin{font:700 12px/1 "Red Hat Text",sans-serif;color:#0b1433;border-radius:14px;padding:5px 7px;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.5);border:2px solid rgba(255,255,255,.85);position:absolute;transform:translate(-50%,-50%)}
+.pin.aemet{border-radius:4px}
+.pin.stale{opacity:.45}
+.pin.you{box-shadow:0 0 0 3px var(--acc),0 2px 6px rgba(0,0,0,.5)}
+.pin.na{background:#3a4470!important;color:var(--mute)}
+.leaflet-div-icon{background:none;border:0}
+.leaflet-container{font:inherit}
+.leaflet-popup-content-wrapper,.leaflet-popup-tip{background:#111d45;color:var(--ink)}
+.leaflet-container a.leaflet-popup-close-button{color:var(--mute)}
+.pop h3{margin:0 0 2px;font:800 18px "Red Hat Display",sans-serif}
+.pop .z{color:var(--mute);font-size:13px;margin-bottom:8px}
+.pop .g{display:grid;grid-template-columns:auto auto;gap:2px 14px;font-size:14px}
+.pop .g span:nth-child(odd){color:var(--mute)}
+.spark{display:flex;gap:2px;align-items:end;height:60px;margin-top:10px}
+.spark div{flex:1;border-radius:2px 2px 0 0}
+.sl{display:flex;justify-content:space-between;font-size:11px;color:var(--mute)}
+.leaflet-control-attribution{background:rgba(11,20,51,.8)!important;color:var(--mute)!important}
+.leaflet-control-attribution a{color:#8fb4ff!important}
+
+.ctl{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:22px}
+.ctl label{font-weight:700}
+#home{max-width:100%}
+h2{font-size:clamp(24px,3vw,32px);margin-bottom:6px}
+.sub{color:var(--mute);margin:0 0 18px}
+.picks{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:12px;margin-bottom:26px}
+.pick{background:var(--bg2);border:1px solid var(--line);border-radius:14px;padding:14px 16px;text-align:left;display:block;width:100%;height:auto}
+.pick small{color:var(--mute);display:block}
+.pick .big{font-size:26px;margin:4px 0}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{padding:9px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th:first-child,td:first-child,th:nth-child(2),td:nth-child(2){text-align:left}
+th button{all:unset;cursor:pointer;color:var(--mute)}
+th button:focus-visible{outline:2px solid var(--acc)}
+tbody tr{cursor:pointer}tbody tr:hover{background:var(--bg2)}
+tr.me td{color:var(--acc);font-weight:700}
+.sw{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}
+.scroll{overflow-x:auto}
+@media(max-width:600px){.hide-s{display:none}td,th{padding:8px 5px}}
+footer{color:var(--mute);font-size:14px;border-top:1px solid var(--line)}
+footer p{max-width:78ch;margin:0 0 8px}
+footer a{color:#8fb4ff}
+</style>
+</head>
+<body>
+<header class="band wrap top">
+  <div>
+    <h1>Tenerife microclimates, live</h1>
+    <p id="lede">Loading the latest station readings…</p>
+  </div>
+  <div class="stamp"><span class="dot" id="dot"></span><span id="stamp">Connecting</span></div>
+</header>
+
+<section class="mapbox" aria-label="Map of Tenerife weather stations">
+  <div id="map"></div>
+  <div class="modes" role="group" aria-label="Map shows">
+    <button data-m="t" aria-pressed="true">Temperature</button>
+    <button data-m="rad" aria-pressed="false">Sunshine</button>
+    <button data-m="w" aria-pressed="false">Wind</button>
+    <button data-m="h" aria-pressed="false">Humidity</button>
+    <button data-m="rain" aria-pressed="false">Rain today</button>
+  </div>
+  <div class="legend" id="legend"></div>
+</section>
+
+<section class="band wrap" aria-labelledby="cmp">
+  <div class="ctl">
+    <label for="home">I'm near</label>
+    <select id="home"></select>
+    <button id="near" type="button">Use my location</button>
+  </div>
+  <h2 id="cmp">Where's better than here right now?</h2>
+  <p class="sub" id="cmpsub"></p>
+  <div class="picks" id="picks"></div>
+  <div class="scroll">
+    <table>
+      <thead><tr>
+        <th><button data-s="name">Station</button></th>
+        <th class="hide-s"><button data-s="zone">Zone</button></th>
+        <th><button data-s="t">Temp</button></th>
+        <th><button data-s="d">vs you</button></th>
+        <th><button data-s="rad">Sun W/m²</button></th>
+        <th><button data-s="w">Wind</button></th>
+        <th class="hide-s"><button data-s="h">Hum.</button></th>
+        <th class="hide-s"><button data-s="alt">Alt.</button></th>
+      </tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </div>
+</section>
+
+<footer class="band wrap">
+  <p>Measured readings from the Cabildo de Tenerife's AgroCabildo network (about 68 stations, 10-minute data)<span id="aem"></span>. The site checks for new data every 15 minutes. Faded pins have not reported for over 2 hours.</p>
+  <p>"Sunshine" is measured solar radiation: around 800+ W/m² is full midday sun, and under 200 W/m² by day means cloud or shade. Wind is the 10-minute average.</p>
+  <p>Data: <a href="https://datos.tenerife.es/">Cabildo de Tenerife – datos.tenerife.es</a> (CC BY 4.0)<span id="aemc"></span>. Map © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors, © <a href="https://carto.com/attributions">CARTO</a>.</p>
+</footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+const SC={
+ t:{lo:4,hi:30,stops:["#3b4fd8","#4fc1c6","#f7e463","#e8452c"],label:"Temperature °C",f:v=>Math.round(v)+"°"},
+ rad:{lo:0,hi:1000,stops:["#26305e","#6a6f9a","#f7e463","#ffb02e"],label:"Solar radiation W/m² (sunshine)",f:v=>Math.round(v)},
+ w:{lo:0,hi:50,stops:["#4fc1c6","#f7e463","#e8452c","#b0208f"],label:"Wind km/h",f:v=>Math.round(v)},
+ h:{lo:20,hi:100,stops:["#e8a64f","#f7e463","#4fc1c6","#3b4fd8"],label:"Relative humidity %",f:v=>Math.round(v)+"%"},
+ rain:{lo:0,hi:20,stops:["#3a4470","#4fc1c6","#3b4fd8","#b0208f"],label:"Rain since midnight, mm",f:v=>v<0.1?"0":v.toFixed(v<10?1:0)}
+};
+const hex=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
+function col(m,v){const s=SC[m];let x=(v-s.lo)/(s.hi-s.lo);x=Math.max(0,Math.min(1,x));const n=s.stops.length-1,i=Math.min(n-1,Math.floor(x*n)),f=x*n-i,a=hex(s.stops[i]),b=hex(s.stops[i+1]);return`rgb(${a.map((c,k)=>Math.round(c+(b[k]-c)*f)).join(",")})`}
+const compass=d=>d==null?"":["N","NE","E","SE","S","SW","W","NW"][Math.round(d/45)%8];
+const local=iso=>iso?new Date(iso.replace(/Z$/,":00Z")).toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit",timeZone:"Atlantic/Canary"}):"—";
+const ageMin=iso=>iso?(Date.now()-new Date(iso.replace(/Z$/,":00Z")))/60000:1e9;
+const dist=(a,b)=>Math.hypot(a.lat-b.lat,(a.lon-b.lon)*Math.cos(a.lat*Math.PI/180));
+
+let mode="t",S=[],markers=[],sortKey="t",sortDir=-1,homeId=store.get("tmc-home2");
+
+const map=L.map("map",{zoomControl:false,scrollWheelZoom:false});
+L.control.zoom({position:"topright"}).addTo(map);
+L.tileLayer("https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png",{maxZoom:15,subdomains:"abcd",attribution:"© OpenStreetMap, © CARTO"}).addTo(map);
+map.fitBounds([[27.99,-16.93],[28.60,-16.11]]);
+
+async function load(){
+  try{
+    const r=await fetch("data/latest.json?ts="+Date.now(),{cache:"no-store"});
+    if(!r.ok)throw new Error(r.status);
+    const j=await r.json();
+    S=j.stations.map(s=>({...s,stale:ageMin(s.time)>120}));
+    const age=ageMin(j.generated.replace(/:\d\dZ$/,"Z"));
+    $("#dot").classList.toggle("old",age>60);
+    $("#stamp").textContent=`${S.length} stations · updated ${local(j.generated.slice(0,16)+"Z")} island time`;
+    const ae=S.some(s=>s.src==="AEMET");
+    $("#aem").textContent=ae?", plus AEMET official stations (hourly)":"";
+    $("#aemc").textContent=ae?"; AEMET OpenData":"";
+    if(!S.find(s=>s.id===homeId)){const pc=S.reduce((b,s)=>dist(s,{lat:28.41,lon:-16.55})<dist(b,{lat:28.41,lon:-16.55})?s:b,S[0]);homeId=pc.id}
+    $("#home").innerHTML=[...S].sort((a,b)=>a.name.localeCompare(b.name)).map(s=>`<option value="${esc(s.id)}">${esc(s.name)}${s.alt!=null?` · ${s.alt} m`:""}</option>`).join("");
+    $("#home").value=homeId;
+    render();
+  }catch(e){
+    $("#dot").classList.add("old");
+    $("#stamp").textContent="No station data yet";
+    $("#lede").textContent="The data file hasn't been generated yet. It appears after the first GitHub Actions run.";
+  }
+}
+
+const live=()=>S.filter(s=>!s.stale);
+function headline(){
+  const L=live().filter(s=>s.t!=null);if(!L.length){$("#lede").textContent="All stations are currently stale.";return}
+  const w=L.reduce((a,b)=>b.t>a.t?b:a),c=L.reduce((a,b)=>b.t<a.t?b:a);
+  const day=L.some(s=>(s.rad??0)>50);
+  let extra="";
+  if(day){
+    const N=L.filter(s=>/North|Anaga/.test(s.zone)&&s.rad!=null),So=L.filter(s=>/South/.test(s.zone)&&s.rad!=null);
+    const avg=a=>a.reduce((x,s)=>x+s.rad,0)/a.length;
+    if(N.length>2&&So.length>2){const n=avg(N),so=avg(So);
+      if(so>n*1.8)extra=` The south is getting <b>${Math.round(so/Math.max(n,1))}× more sun</b> than the north right now.`;
+      else if(n>so*1.8)extra=` Unusually, the north is sunnier than the south right now.`;}
+  }
+  const wet=L.filter(s=>(s.rain??0)>=1).length;
+  if(wet)extra+=` ${wet} station${wet>1?"s have":" has"} recorded rain today.`;
+  $("#lede").innerHTML=`<b>${esc(w.name)}</b> is warmest at <b>${w.t.toFixed(1)}°</b> and <b>${esc(c.name)}</b> coolest at <b>${c.t.toFixed(1)}°</b>, a <b>${Math.round(w.t-c.t)}°</b> spread across one island.${extra}`;
+}
+
+function legend(){const s=SC[mode];$("#legend").innerHTML=`${esc(s.label)}<div class="bar" style="background:linear-gradient(90deg,${s.stops.join(",")})"></div><div class="ends"><span>${s.lo}</span><span>${s.hi}+</span></div>`}
+
+function pin(s){
+  const v=s[mode],cls=`pin${s.src==="AEMET"?" aemet":""}${s.stale?" stale":""}${s.id===homeId?" you":""}`;
+  if(v==null)return`<div class="${cls} na">–</div>`;
+  const arrow=mode==="w"&&s.wd!=null?`<span style="display:inline-block;transform:rotate(${s.wd+180}deg)">↑</span>`:"";
+  return`<div class="${cls}" style="background:${col(mode,v)}">${arrow}${SC[mode].f(v)}</div>`;
+}
+
+function spark(s){
+  const p=(s.spark||[]).filter(x=>x[1]!=null);if(p.length<3)return"";
+  const v=p.map(x=>x[1]),lo=Math.min(...v)-1,hi=Math.max(...v)+.5;
+  return`<div style="font-size:13px;color:var(--mute);margin-top:10px">Temperature, last ${Math.round((new Date(p[p.length-1][0].replace(/Z$/,":00Z"))-new Date(p[0][0].replace(/Z$/,":00Z")))/36e5)} hours</div>
+  <div class="spark">${p.map(x=>`<div title="${local(x[0])} · ${x[1]}°" style="height:${Math.max(6,(x[1]-lo)/(hi-lo)*100)}%;background:${col("t",x[1])}"></div>`).join("")}</div>
+  <div class="sl"><span>${local(p[0][0])}</span><span>${Math.min(...v)}° – ${Math.max(...v)}°</span><span>${local(p[p.length-1][0])}</span></div>`;
+}
+
+function popup(s){
+  const row=(k,v)=>v==null||v===""?"":`<span>${k}</span><b>${v}</b>`;
+  return`<div class="pop"><h3>${esc(s.name)}</h3>
+  <div class="z">${esc(s.zone)}${s.alt!=null?` · ${s.alt} m`:""} · ${esc(s.src)} ${esc(s.code)}</div>
+  <div class="g">${row("Temperature",s.t!=null?s.t.toFixed(1)+"°C":null)}${row("Today",s.tmin!=null?`${s.tmin}° to ${s.tmax}°`:null)}${row("Humidity",s.h!=null?s.h+"%":null)}${row("Wind",s.w!=null?`${Math.round(s.w)} km/h ${compass(s.wd)}`:null)}${row("Sun",s.rad!=null?s.rad+" W/m²":null)}${row("Rain today",s.rain!=null?s.rain+" mm":null)}${row("Reading at",local(s.time)+(s.stale?" (stale)":""))}</div>
+  ${spark(s)}</div>`;
+}
+
+function drawMap(){
+  markers.forEach(m=>m.remove());
+  markers=S.map(s=>{const m=L.marker([s.lat,s.lon],{icon:L.divIcon({html:pin(s),className:"",iconSize:[0,0]}),zIndexOffset:s.id===homeId?1000:s.stale?-500:0,title:s.name}).addTo(map);m.bindPopup(()=>popup(s),{maxWidth:290});m.sid=s.id;return m});
+  legend();
+}
+
+function compare(){
+  const me=S.find(s=>s.id===homeId);if(!me)return;
+  $("#cmpsub").textContent=`${me.name}: ${me.t?.toFixed(1)}°C${me.w!=null?`, wind ${Math.round(me.w)} km/h`:""}${me.rad!=null?`, sun ${me.rad} W/m²`:""}${me.h!=null?`, humidity ${me.h}%`:""} at ${local(me.time)}.`;
+  const O=live().filter(s=>s.id!==me.id&&(s.alt??0)<1500&&s.t!=null);
+  const best=(f,ok=()=>true)=>O.filter(ok).reduce((a,b)=>a==null||f(b)>f(a)?b:a,null);
+  const card=(lbl,s,line)=>{if(!s)return"";const d=s.t-me.t;return`<button class="pick" data-id="${esc(s.id)}"><small>${lbl}</small><div class="big">${esc(s.name)}</div><b class="${d>=0?"up":"dn"}">${d>=0?"+":""}${d.toFixed(1)}° vs you</b> · ${line}</button>`};
+  const warm=best(s=>s.t),day=O.some(s=>(s.rad??0)>50);
+  const sun=day?best(s=>s.rad,s=>s.rad!=null):null,calm=best(s=>-s.w,s=>s.w!=null),dry=best(s=>-s.h,s=>s.h!=null);
+  $("#picks").innerHTML=card("Warmest below 1,500 m",warm,`${warm?.t.toFixed(1)}°`)+(sun?card("Sunniest",sun,`${sun.rad} W/m²`):card("Driest air",dry,`${dry?.h}% humidity`))+card("Calmest",calm,`${Math.round(calm?.w)} km/h`);
+  const k=sortKey==="d"?"t":sortKey;
+  const rows=[...S].sort((a,b)=>{const x=a[k],y=b[k];if(x==null)return 1;if(y==null)return-1;return(typeof x==="string"?x.localeCompare(y):x-y)*sortDir});
+  $("#rows").innerHTML=rows.map(s=>{const d=s.t-me.t;return`<tr data-id="${esc(s.id)}" class="${s.id===me.id?"me":""}"${s.stale?' style="opacity:.5"':""}><td><span class="sw" style="background:${col("t",s.t)}"></span>${esc(s.name)}</td><td class="hide-s">${esc(s.zone)}</td><td>${s.t?.toFixed(1)}°</td><td class="${d>=0?"up":"dn"}">${s.id===me.id?"—":(d>=0?"+":"")+d.toFixed(1)+"°"}</td><td>${s.rad??"–"}</td><td>${s.w!=null?Math.round(s.w):"–"}</td><td class="hide-s">${s.h!=null?s.h+"%":"–"}</td><td class="hide-s">${s.alt??"–"} m</td></tr>`}).join("");
+}
+
+function render(){if(!S.length)return;headline();drawMap();compare()}
+function focusOn(id){const m=markers.find(m=>m.sid===id);if(!m)return;map.setView(m.getLatLng(),12);m.openPopup();$(".mapbox").scrollIntoView({behavior:"smooth",block:"center"})}
+
+document.querySelectorAll(".modes button").forEach(b=>b.addEventListener("click",()=>{mode=b.dataset.m;document.querySelectorAll(".modes button").forEach(x=>x.setAttribute("aria-pressed",x===b));drawMap()}));
+$("#home").addEventListener("change",e=>{homeId=e.target.value;store.set("tmc-home2",homeId);render()});
+$("#picks").addEventListener("click",e=>{const b=e.target.closest("[data-id]");if(b)focusOn(b.dataset.id)});
+$("#rows").addEventListener("click",e=>{const t=e.target.closest("tr");if(t)focusOn(t.dataset.id)});
+document.querySelectorAll("th button").forEach(b=>b.addEventListener("click",()=>{const s=b.dataset.s;sortDir=sortKey===s?-sortDir:(s==="name"||s==="zone"?1:-1);sortKey=s;compare()}));
+$("#near").addEventListener("click",()=>{
+  if(!navigator.geolocation||!S.length){$("#near").textContent="Location unavailable";return}
+  $("#near").textContent="Finding you…";
+  navigator.geolocation.getCurrentPosition(p=>{
+    const me={lat:p.coords.latitude,lon:p.coords.longitude};
+    const n=live().reduce((a,b)=>dist(b,me)<dist(a,me)?b:a);
+    homeId=n.id;$("#home").value=n.id;store.set("tmc-home2",n.id);$("#near").textContent="Use my location";render();
+  },()=>{$("#near").textContent="Location blocked"},{timeout:8000});
+});
+
+load();setInterval(load,5*60*1000);
+}
+</script>
+</body>
+</html>

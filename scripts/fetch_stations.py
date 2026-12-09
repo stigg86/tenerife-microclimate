@@ -1,0 +1,350 @@
+#!/usr/bin/env python3
+"""Fetch live weather-station readings for Tenerife and write one JSON file.
+
+Sources
+- AgroCabildo (Cabildo de Tenerife): https://datos.tenerife.es/api/meteo/latest
+  Public, no key. ~68 stations, 10-minute readings.
+- AEMET OpenData (optional): set AEMET_API_KEY to add official stations
+  such as Izaña, Los Rodeos and Tenerife Sur.
+
+Usage: python scripts/fetch_stations.py <output.json>
+Standard library only.
+"""
+import json
+import math
+import os
+import sys
+import time
+import urllib.error
+import urllib.request
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
+
+BASE = "https://datos.tenerife.es/api/meteo/latest"
+LOCAL = ZoneInfo("Atlantic/Canary")
+UA = "tenerife-microclimate/1.0 (GitHub Actions; open-source weather map)"
+WANTED = ("TEMP", "HUM", "WSP", "WDR", "RAIN", "RAD")
+BBOX = (27.95, 28.65, -16.98, -16.05)  # lat min, lat max, lon min, lon max
+TEIDE = (28.2723, -16.6425)
+WORKERS = 6
+
+
+def log(*a):
+    print(*a, file=sys.stderr, flush=True)
+
+
+def get_raw(url, tries=4):
+    for k in range(tries):
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "application/json"})
+            with urllib.request.urlopen(req, timeout=40) as r:
+                return r.read()
+        except urllib.error.HTTPError as e:
+            if e.code in (400, 404, 422):
+                return None
+            if e.code in (429, 500, 502, 503, 504):
+                time.sleep(1.5 * 2 ** k)
+                continue
+            log("HTTP", e.code, url)
+            return None
+        except (urllib.error.URLError, TimeoutError, ConnectionError) as e:
+            log("net error", e, url)
+            time.sleep(2 ** k)
+    return None
+
+
+def get_json(url):
+    raw = get_raw(url)
+    if raw is None:
+        return None
+    for enc in ("utf-8", "latin-1"):
+        try:
+            return json.loads(raw.decode(enc))
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            continue
+    return None
+
+
+def as_list(x):
+    """API responses may be a bare list or wrapped in an object."""
+    if x is None:
+        return []
+    if isinstance(x, list):
+        return x
+    if isinstance(x, dict):
+        for k in ("data", "items", "results", "readings", "stations"):
+            if isinstance(x.get(k), list):
+                return x[k]
+        for v in x.values():
+            if isinstance(v, list):
+                return v
+        return [x]
+    return []
+
+
+def num(v):
+    if v is None:
+        return None
+    try:
+        f = float(str(v).replace(",", ".").strip())
+        return f if math.isfinite(f) else None
+    except ValueError:
+        return None
+
+
+def parse_time(s):
+    if not s:
+        return None
+    s = str(s).strip().replace(" ", "T")
+    if s.endswith("Z"):
+        s = s[:-1] + "+00:00"
+    try:
+        d = datetime.fromisoformat(s)
+    except ValueError:
+        return None
+    if d.tzinfo is None:
+        d = d.replace(tzinfo=timezone.utc)  # Cabildo timestamps are UTC
+    return d.astimezone(timezone.utc)
+
+
+def utm_to_latlon(x, y, zone=28):
+    """UTM (northern hemisphere, WGS84/REGCAN95) -> lat, lon."""
+    a, f, k0 = 6378137.0, 1 / 298.257223563, 0.9996
+    e2 = f * (2 - f)
+    ep2 = e2 / (1 - e2)
+    x -= 500000.0
+    m = y / k0
+    mu = m / (a * (1 - e2 / 4 - 3 * e2 ** 2 / 64 - 5 * e2 ** 3 / 256))
+    e1 = (1 - math.sqrt(1 - e2)) / (1 + math.sqrt(1 - e2))
+    p = (mu + (3 * e1 / 2 - 27 * e1 ** 3 / 32) * math.sin(2 * mu)
+         + (21 * e1 ** 2 / 16 - 55 * e1 ** 4 / 32) * math.sin(4 * mu)
+         + (151 * e1 ** 3 / 96) * math.sin(6 * mu))
+    n1 = a / math.sqrt(1 - e2 * math.sin(p) ** 2)
+    t1 = math.tan(p) ** 2
+    c1 = ep2 * math.cos(p) ** 2
+    r1 = a * (1 - e2) / (1 - e2 * math.sin(p) ** 2) ** 1.5
+    d = x / (n1 * k0)
+    lat = p - (n1 * math.tan(p) / r1) * (d ** 2 / 2 - (5 + 3 * t1 + 10 * c1 - 4 * c1 ** 2 - 9 * ep2) * d ** 4 / 24
+                                          + (61 + 90 * t1 + 298 * c1 + 45 * t1 ** 2 - 252 * ep2 - 3 * c1 ** 2) * d ** 6 / 720)
+    lon = (d - (1 + 2 * t1 + c1) * d ** 3 / 6 + (5 - 2 * c1 + 28 * t1 - 3 * c1 ** 2 + 8 * ep2 + 24 * t1 ** 2) * d ** 5 / 120) / math.cos(p)
+    return math.degrees(lat), (zone * 6 - 183) + math.degrees(lon)
+
+
+def in_tenerife(lat, lon):
+    return lat is not None and lon is not None and BBOX[0] <= lat <= BBOX[1] and BBOX[2] <= lon <= BBOX[3]
+
+
+def zone_for(lat, lon, alt):
+    if alt is not None and alt >= 1800:
+        return "High mountain"
+    dy = lat - TEIDE[0]
+    dx = (lon - TEIDE[1]) * math.cos(math.radians(lat))
+    ang = (math.degrees(math.atan2(dx, dy)) + 360) % 360  # bearing from Teide
+    side = "North" if ang >= 300 or ang < 60 else "East" if ang < 120 else "South" if ang < 240 else "West"
+    if lat > 28.48 and lon > -16.35:
+        side = "Anaga"
+    if lon < -16.80 and lat > 28.28:
+        side = "Teno"
+    band = "coast" if (alt or 0) < 300 else "hills" if (alt or 0) < 1000 else "uplands"
+    return f"{side} {band}" if side not in ("Anaga", "Teno") else side
+
+
+def nice(s):
+    s = " ".join(str(s or "").replace("_", " ").split())
+    if not s:
+        return ""
+    small = {"de", "del", "la", "las", "los", "el", "y"}
+    words = s.lower().split()
+    return " ".join(w if (i and w in small) else w[:1].upper() + w[1:] for i, w in enumerate(words))
+
+
+# ---------------------------------------------------------------- AgroCabildo
+def cabildo():
+    stations = as_list(get_json(f"{BASE}/stations"))
+    log(f"Cabildo: {len(stations)} stations listed")
+    now = datetime.now(timezone.utc)
+    d0 = (now - timedelta(days=1)).strftime("%Y-%m-%d")
+    d1 = now.strftime("%Y-%m-%d")
+
+    def sensors_of(st):
+        sid = st.get("id_weatherstation")
+        info = get_json(f"{BASE}/stations/{sid}/sensors")
+        info = as_list(info)[0] if isinstance(info, list) and info else info
+        out = {}
+        for s in (info or {}).get("sensors") or []:
+            alias = str(s.get("alias") or "").upper().strip()
+            if alias in WANTED and alias not in out:
+                out[alias] = (s.get("id_weatherstationsensor"), str(s.get("unit") or ""))
+        return out
+
+    def readings(sid, sen):
+        rows = as_list(get_json(f"{BASE}/readings/station/{sid}/sensor/{sen}/from/{d0}/to/{d1}/1"))
+        out = []
+        for r in rows:
+            t = parse_time(r.get("observation_date"))
+            v = num(r.get("validated_value"))
+            if v is None:
+                v = num(r.get("observation_value"))
+            if t and v is not None and t <= now + timedelta(minutes=15):
+                out.append((t, v))
+        out.sort()
+        return out
+
+    with ThreadPoolExecutor(WORKERS) as ex:
+        sensor_maps = list(ex.map(sensors_of, stations))
+
+    jobs = []
+    for st, sm in zip(stations, sensor_maps):
+        for alias, (sen, unit) in sm.items():
+            if sen is not None:
+                jobs.append((st.get("id_weatherstation"), alias, sen, unit))
+    log(f"Cabildo: fetching {len(jobs)} sensor series")
+    with ThreadPoolExecutor(WORKERS) as ex:
+        series = list(ex.map(lambda j: readings(j[0], j[2]), jobs))
+
+    by_station = {}
+    for (sid, alias, _sen, unit), s in zip(jobs, series):
+        by_station.setdefault(sid, {})[alias] = (s, unit)
+
+    midnight = datetime.now(LOCAL).replace(hour=0, minute=0, second=0, microsecond=0).astimezone(timezone.utc)
+    out = []
+    for st in stations:
+        sid = st.get("id_weatherstation")
+        lat, lon = num(st.get("latitude")), num(st.get("longitude"))
+        if not in_tenerife(lat, lon):
+            x, y = num(st.get("x_cords")), num(st.get("y_cords"))
+            if x and y and x > 1000 and y > 1000:
+                lat, lon = utm_to_latlon(x, y)
+        if not in_tenerife(lat, lon):
+            log("skip (no usable position):", st.get("name"))
+            continue
+        alt = num(st.get("altitude"))
+        data = by_station.get(sid, {})
+
+        def latest(alias):
+            s = data.get(alias, ([], ""))[0]
+            return s[-1] if s else (None, None)
+
+        tt, t = latest("TEMP")
+        if t is None:
+            log("skip (no temperature):", st.get("name"))
+            continue
+        temp_today = [v for (ts, v) in data["TEMP"][0] if ts >= midnight]
+        spark_src = [(ts, v) for (ts, v) in data["TEMP"][0] if ts >= tt - timedelta(hours=12)]
+        # roughly one point per 30 minutes, always ending on the latest reading
+        spark, last = [], None
+        for ts, v in reversed(spark_src):
+            if last is None or (last - ts) >= timedelta(minutes=29):
+                spark.append([ts.strftime("%Y-%m-%dT%H:%MZ"), round(v, 1)])
+                last = ts
+        spark.reverse()
+
+        _, h = latest("HUM")
+        _, w = latest("WSP")
+        wunit = data.get("WSP", ([], ""))[1].lower()
+        if w is not None and ("m/s" in wunit or "m s" in wunit or wunit in ("ms", "m·s-1")):
+            w *= 3.6
+        _, wd = latest("WDR")
+        rad_t, rad = latest("RAD")
+        rain_series = [v for (ts, v) in data.get("RAIN", ([], ""))[0] if ts >= midnight]
+        rain = None
+        if rain_series:
+            rain = sum(v for v in rain_series if v > 0)
+            # If the sensor reports a running total instead of 10-minute amounts,
+            # the series never drops and summing it overshoots: use the increase.
+            rising = all(b >= a for a, b in zip(rain_series, rain_series[1:]))
+            if rising and rain_series[-1] > 0 and rain > 3 * rain_series[-1]:
+                rain = rain_series[-1] - rain_series[0]
+            rain = round(rain, 1) if rain < 500 else None
+
+        code = str(st.get("name") or sid)
+        name = nice(st.get("locality")) or nice(st.get("municipality")) or nice(code)
+        out.append({
+            "id": f"cab-{sid}", "src": "AgroCabildo", "code": code, "name": name,
+            "muni": nice(st.get("municipality")),
+            "lat": round(lat, 5), "lon": round(lon, 5), "alt": round(alt) if alt is not None else None,
+            "zone": zone_for(lat, lon, alt),
+            "time": tt.strftime("%Y-%m-%dT%H:%MZ"),
+            "t": round(t, 1), "h": round(h) if h is not None else None,
+            "w": round(w, 1) if w is not None else None, "wd": round(wd) if wd is not None else None,
+            "rad": round(rad) if rad is not None and rad_t and rad_t > tt - timedelta(hours=1) else None,
+            "rain": rain,
+            "tmin": round(min(temp_today), 1) if temp_today else None,
+            "tmax": round(max(temp_today), 1) if temp_today else None,
+            "spark": spark,
+        })
+    return out
+
+
+# ---------------------------------------------------------------- AEMET
+def aemet():
+    key = os.environ.get("AEMET_API_KEY", "").strip()
+    if not key:
+        return []
+    meta = get_json(f"https://opendata.aemet.es/opendata/api/observacion/convencional/todas?api_key={key}")
+    if not meta or not meta.get("datos"):
+        log("AEMET: no data link", meta and meta.get("descripcion"))
+        return []
+    rows = as_list(get_json(meta["datos"]))
+    midnight = datetime.now(LOCAL).replace(hour=0, minute=0, second=0, microsecond=0).astimezone(timezone.utc)
+    groups = {}
+    for r in rows:
+        lat, lon = num(r.get("lat")), num(r.get("lon"))
+        if in_tenerife(lat, lon) and r.get("ta") is not None:
+            groups.setdefault(r.get("idema"), []).append(r)
+    out = []
+    for idema, rs in groups.items():
+        rs.sort(key=lambda r: r.get("fint") or "")
+        r = rs[-1]
+        tt = parse_time(r.get("fint"))
+        lat, lon, alt = num(r.get("lat")), num(r.get("lon")), num(r.get("alt"))
+        today = [x for x in rs if (parse_time(x.get("fint")) or tt) >= midnight]
+        temps = [num(x.get("ta")) for x in today if num(x.get("ta")) is not None]
+        w = num(r.get("vv"))
+        rain = [num(x.get("prec")) for x in today if num(x.get("prec")) is not None]
+        out.append({
+            "id": f"aemet-{idema}", "src": "AEMET", "code": idema, "name": nice(r.get("ubi")),
+            "muni": "", "lat": round(lat, 5), "lon": round(lon, 5), "alt": round(alt) if alt is not None else None,
+            "zone": zone_for(lat, lon, alt), "time": tt.strftime("%Y-%m-%dT%H:%MZ") if tt else None,
+            "t": round(num(r.get("ta")), 1), "h": round(num(r.get("hr"))) if num(r.get("hr")) is not None else None,
+            "w": round(w * 3.6, 1) if w is not None else None,
+            "wd": round(num(r.get("dv"))) if num(r.get("dv")) is not None else None,
+            "rad": None, "rain": round(sum(rain), 1) if rain else None,
+            "tmin": min(temps) if temps else None, "tmax": max(temps) if temps else None,
+            "spark": [[parse_time(x.get("fint")).strftime("%Y-%m-%dT%H:%MZ"), num(x.get("ta"))]
+                      for x in rs[-12:] if parse_time(x.get("fint")) and num(x.get("ta")) is not None],
+        })
+    log(f"AEMET: {len(out)} Tenerife stations")
+    return out
+
+
+def main():
+    if len(sys.argv) != 2:
+        sys.exit("usage: fetch_stations.py <output.json>")
+    stations = cabildo()
+    try:
+        stations += aemet()
+    except Exception as e:  # AEMET is optional; never fail the run over it
+        log("AEMET failed:", e)
+    if not stations:
+        sys.exit("No station data fetched; keeping the previous deploy.")
+    names = {}
+    for s in stations:
+        names[s["name"]] = names.get(s["name"], 0) + 1
+    for s in stations:
+        if names[s["name"]] > 1:
+            s["name"] = f'{s["name"]} ({s["code"]})'
+    doc = {
+        "generated": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "count": len(stations),
+        "stations": sorted(stations, key=lambda s: s["name"]),
+    }
+    os.makedirs(os.path.dirname(os.path.abspath(sys.argv[1])), exist_ok=True)
+    with open(sys.argv[1], "w", encoding="utf-8") as f:
+        json.dump(doc, f, ensure_ascii=False, separators=(",", ":"))
+    log(f"Wrote {len(stations)} stations to {sys.argv[1]}")
+
+
+if __name__ == "__main__":
+    main()
