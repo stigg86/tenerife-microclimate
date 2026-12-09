@@ -227,7 +227,7 @@ if(typeof L==="undefined"){ // keep the rest of the page working without the map
   const M={setView:()=>M,fitBounds:()=>M,removeLayer(){},invalidateSize(){}};
   window.L={map:()=>M,control:{},tileLayer:()=>({addTo(){}}),divIcon:o=>o,marker:()=>{const m={addTo:()=>m,on(){},remove(){},getLatLng(){}};return m}};
 }
-const map=L.map("map",{zoomControl:false,scrollWheelZoom:false,attributionControl:true});
+const map=L.map("map",{zoomControl:false,scrollWheelZoom:false,attributionControl:true,zoomSnap:0.25});
 L.control.zoom?.({position:"bottomright"}).addTo(map);
 // base maps that need no API key
 const ESRI="https://server.arcgisonline.com/ArcGIS/rest/services/";
