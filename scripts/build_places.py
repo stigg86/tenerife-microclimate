@@ -21,7 +21,10 @@ QUERY = f"""[out:json][timeout:120];
   way["natural"="beach"]["name"]({BBOX});
 );
 out center tags;"""
-SERVERS = ["https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter"]
+SERVERS = ["https://overpass-api.de/api/interpreter", "https://overpass.private.coffee/api/interpreter",
+           "https://maps.mail.ru/osm/tools/overpass/api/interpreter", "https://overpass.kumi.systems/api/interpreter"]
+GEONAMES = "https://download.geonames.org/export/dump/ES.zip"
+LAT0, LON0, LAT1, LON1 = 27.98, -16.95, 28.62, -16.08
 UA = "tenerife-microclimate/1.0 (https://github.com/Stigg86/tenerife-microclimate; one-off place list)"
 RANK = {"city": 0, "town": 1, "village": 2, "suburb": 3, "quarter": 4, "hamlet": 5, "neighbourhood": 6,
         "beach": 7, "peak": 8, "volcano": 8, "locality": 9}
@@ -34,15 +37,66 @@ def fold(s):
 def fetch():
     body = urllib.parse.urlencode({"data": QUERY}).encode()
     for url in SERVERS:
-        for attempt in range(3):
+        for attempt in range(2):
             try:
-                req = urllib.request.Request(url, data=body, headers={"User-Agent": UA})
+                req = urllib.request.Request(url, data=body, headers={"User-Agent": UA, "Accept": "application/json"})
                 with urllib.request.urlopen(req, timeout=180) as r:
-                    return json.load(r)
+                    data = json.load(r)
+                if data.get("elements"):
+                    print(f"Overpass OK via {url}: {len(data['elements'])} elements")
+                    return data
             except Exception as e:  # try again, then the next server
                 print(f"{url} attempt {attempt + 1}: {e}", file=sys.stderr)
-                time.sleep(10 * (attempt + 1))
-    sys.exit("Overpass unavailable; place list not rebuilt.")
+            time.sleep(8 * (attempt + 1))
+    print("All Overpass servers failed; falling back to GeoNames", file=sys.stderr)
+    return geonames()
+
+
+def geonames():
+    """Same shape as an Overpass reply, built from the GeoNames Spain dump."""
+    import io
+    import zipfile
+    req = urllib.request.Request(GEONAMES, headers={"User-Agent": UA})
+    with urllib.request.urlopen(req, timeout=300) as r:
+        z = zipfile.ZipFile(io.BytesIO(r.read()))
+    els = []
+    with z.open("ES.txt") as f:
+        for raw in io.TextIOWrapper(f, encoding="utf-8"):
+            c = raw.rstrip("\n").split("\t")
+            if len(c) < 17:
+                continue
+            lat, lon = float(c[4]), float(c[5])
+            if not (LAT0 <= lat <= LAT1 and LON0 <= lon <= LON1):
+                continue
+            fcl, code, pop = c[6], c[7], int(c[14] or 0)
+            ele = c[15] or c[16]
+            tags = {"name": c[1]}
+            if fcl == "P":
+                if code in ("PPLC", "PPLA", "PPLA2") or pop >= 50000:
+                    tags["place"] = "city" if pop >= 50000 else "town"
+                elif code in ("PPLA3", "PPLA4") or pop >= 2000:
+                    tags["place"] = "town"
+                elif code == "PPLX":
+                    tags["place"] = "suburb"
+                elif code == "PPLL":
+                    tags["place"] = "hamlet"
+                else:
+                    tags["place"] = "village"
+                if pop:
+                    tags["population"] = str(pop)
+            elif code in ("PK", "MT", "VLC", "CONE", "CRTR"):
+                tags["natural"] = "peak"
+                if ele and ele != "-9999":
+                    tags["ele"] = ele
+            elif code == "BCH":
+                tags["natural"] = "beach"
+            else:
+                continue
+            els.append({"type": "node", "lat": lat, "lon": lon, "tags": tags})
+    print(f"GeoNames: {len(els)} places in Tenerife")
+    if not els:
+        sys.exit("No places found; place list not rebuilt.")
+    return {"elements": els}
 
 
 def main(out_path):
