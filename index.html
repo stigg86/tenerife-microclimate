@@ -56,7 +56,7 @@ a{color:var(--link)}
  background-image:radial-gradient(circle at 17px 21px,transparent 6px,currentColor 6.5px,currentColor 8px,transparent 8.5px),linear-gradient(45deg,transparent 46%,currentColor 46%,currentColor 54%,transparent 54%);
  background-size:100% 100%,8px 8px;background-position:0 0,23px 27px;background-repeat:no-repeat}
 #town:focus-visible{outline:3px solid var(--you);outline-offset:0}
-#townlist{position:absolute;z-index:1500;left:0;right:0;top:100%;margin:2px 0 0;padding:0;list-style:none;background:var(--bg);border:1.5px solid var(--ink);border-radius:3px;box-shadow:0 8px 24px rgba(0,0,0,.2);max-height:min(60vh,380px);overflow-y:auto}
+#townlist{overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y;position:absolute;z-index:1500;left:0;right:0;top:100%;margin:2px 0 0;padding:0;list-style:none;background:var(--bg);border:1.5px solid var(--ink);border-radius:3px;box-shadow:0 8px 24px rgba(0,0,0,.2);max-height:min(60vh,380px);overflow-y:auto}
 #townlist li{padding:11px 14px;cursor:pointer;display:flex;justify-content:space-between;gap:12px;align-items:baseline;border-bottom:1px solid var(--rule)}
 #townlist li:last-child{border-bottom:0}
 #townlist li[aria-selected=true],#townlist li:hover{background:var(--soft)}
@@ -858,7 +858,7 @@ async function townSearch(){
   const score=p=>{if(p.f===q)return 0;if(p.f.startsWith(q))return 1;const pw=p.f.split(" ").filter(w=>!STOP.has(w));
     if(pw.join(" ")===core)return 0;if(pw.join(" ").startsWith(core))return 1;if(pw.some(w=>w.startsWith(q)))return 2;
     if(words.length&&words.every(w=>pw.some(x=>x.startsWith(w))))return 3;return 9};
-  townHits=P.map((p,i)=>({p,s:score(p),i})).filter(h=>h.s<9).sort((a,b)=>a.s-b.s||a.i-b.i).slice(0,8).map(h=>h.p);
+  townHits=P.map((p,i)=>({p,s:score(p),i})).filter(h=>h.s<9).sort((a,b)=>a.s-b.s||a.i-b.i).slice(0,12).map(h=>h.p);
   townIdx=townHits.length?0:-1;townDraw();
 }
 function townDraw(){
@@ -886,7 +886,9 @@ townIn.addEventListener("keydown",e=>{
   else if(e.key==="Enter"){e.preventDefault();if(townIdx>=0)townPick(townHits[townIdx]);else if(townIn.value.trim().length>=3)townWeb(townIn.value.trim())}
   else if(e.key==="Escape"){townClose()}
 });
-townList.addEventListener("pointerdown",e=>{const li=e.target.closest("li[data-i],li[data-web],li[data-wi]");if(!li)return;e.preventDefault();
+// "click" only fires for a real tap, not when the finger scrolls the list
+townList.addEventListener("mousedown",e=>e.preventDefault()); // keep focus in the box on desktop
+townList.addEventListener("click",e=>{const li=e.target.closest("li[data-i],li[data-web],li[data-wi]");if(!li)return;e.preventDefault();
   if(li.dataset.i!=null)townPick(townHits[+li.dataset.i]);else if(li.dataset.wi!=null)townPick(webHits[+li.dataset.wi]);else townWeb(townIn.value.trim())});
 // one OpenStreetMap search when asked for (never while typing), limited to Tenerife
 let webHits=[];
