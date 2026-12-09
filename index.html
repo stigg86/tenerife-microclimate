@@ -175,6 +175,7 @@ const hm=s=>s?iso(s).toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"
 const ago=s=>s?(Date.now()-iso(s))/6e4:1e9;
 const dist=(a,b)=>Math.hypot(a.lat-b.lat,(a.lon-b.lon)*Math.cos(a.lat*Math.PI/180));
 const compass=d=>d==null?"":["N","NE","E","SE","S","SW","W","NW"][Math.round(d/45)%8];
+const windTxt=s=>s.w==null?null:s.w<2?"Calm":`${compass(s.wd)} ${Math.round(s.w)} km/h`;
 const sideCol=z=>/North|Anaga|Teno/.test(z)?"#2c62b0":/South|West/.test(z)?"#d9661f":"#8a857c";
 
 // stepped keys, like a printed chart
@@ -214,7 +215,9 @@ async function load(){
     $("#stamp").textContent=`${S.filter(s=>!s.old).length} stations live · ${hm(g)}`;
     $("#stamp").classList.toggle("old",ago(g)>60);
     const ae=S.some(s=>s.src==="AEMET");
-    $("#aem").textContent=ae?" (AEMET's official stations hourly)":"";$("#aemc").textContent=ae?", AEMET":"";
+    const ap=S.some(s=>s.src==="Airport");
+    $("#aem").textContent=(ap?", plus the half-hourly reports from Tenerife Norte and Tenerife Sur airports":"")+(ae?" and AEMET's official stations":"");
+    $("#aemc").textContent=(ap?", airport reports via aviationweather.gov":"")+(ae?", AEMET":"");
     if(!S.some(s=>s.id===homeId)){const pc={lat:28.414,lon:-16.548};homeId=S.reduce((a,b)=>dist(b,pc)<dist(a,pc)?b:a).id}
     $("#home").innerHTML=[...S].sort((a,b)=>a.name.localeCompare(b.name)).map(s=>`<option value="${esc(s.id)}">${esc(s.name)}</option>`).join("");
     $("#home").value=homeId;sizeSelect();render();
@@ -233,7 +236,7 @@ function answer(){
   const m=me();if(!m)return;
   const bits=[`<b>${m.t.toFixed(1)}°</b>`];
   const k=sky(m);if(k)bits.push(k);
-  if(m.w!=null)bits.push(`wind ${compass(m.wd)} ${Math.round(m.w)} km/h`);
+  if(m.w!=null)bits.push(m.w<2?"calm":`wind ${compass(m.wd)} ${Math.round(m.w)} km/h`);
   if(m.h!=null)bits.push(`${m.h}% humidity`);
   if((m.rain??0)>=0.2)bits.push(`${m.rain} mm rain today`);
   $("#here").innerHTML=`Here now: ${bits.join(", ")}. <span>Reading at ${hm(m.time)}${m.alt!=null?`, ${m.alt} m up`:""}.</span>`;
@@ -270,7 +273,7 @@ const ICON={
 const SKY={sun:"Sunny",partly:"Sunny spells",cloud:"Cloudy",rain:"Raining",fog:"In the cloud (fog)",night:"Night",none:"No light sensor"};
 const icon=k=>`<svg viewBox="0 0 32 32" aria-hidden="true">${ICON[k]||ICON.none}</svg>`;
 function plot(s){
-  const v=s[mode],cls=`st${s.src==="AEMET"?" ae":""}${s.old?" old":""}${s.id===homeId?" you":""}`;
+  const v=s[mode],cls=`st${s.src!=="AgroCabildo"?" ae":""}${s.old?" old":""}${s.id===homeId?" you":""}`;
   const arrow=mode==="w"&&s.wd!=null?`<span style="display:inline-block;transform:rotate(${s.wd+180}deg)">↑</span>`:"";
   const val=v==null?"–":K[mode].fmt(v)+(mode==="t"?"°":"");
   return`<span class="${cls}" style="--c:${v==null?"#cfcac2":colOf(mode,v)}">${icon(s.sky)}<b>${arrow}${val}</b></span>`;
@@ -285,7 +288,7 @@ function popup(s){
   const m=me(),d=m&&s.id!==m.id?s.t-m.t:null;
   return`<div class="pop"><h3>${esc(s.name)}</h3><div class="z">${esc(s.zone)}${s.alt!=null?` · ${s.alt} m`:""} · ${esc(s.src)}</div>
   <div style="display:flex;align-items:center;gap:8px"><svg viewBox="0 0 32 32" width="44" height="44">${ICON[s.sky]||ICON.none}</svg><div class="big num">${s.t.toFixed(1)}°</div></div><div style="font-weight:600">${SKY[s.sky]||""}${s.clear!=null&&s.sky!=="night"?` <span style="color:var(--mute);font-weight:400">· light ${s.clear}% of a clear sky</span>`:""}</div>${d!=null?`<div class="num ${d>=0?"warm":"cool"}">${d>=0?"+":"−"}${Math.abs(d).toFixed(1)}° vs ${esc(m.name)}</div>`:""}
-  <dl class="num">${r("Today",s.tmin!=null?`${s.tmin}° to ${s.tmax}°`:null)}${r("Sun",s.rad!=null?`${s.rad} W/m²`:null)}${r("Wind",s.w!=null?`${compass(s.wd)} ${Math.round(s.w)} km/h`:null)}${r("Humidity",s.h!=null?s.h+"%":null)}${r("Rain last hour",s.rain1h?s.rain1h+" mm":null)}${r("Rain today",s.rain!=null?s.rain+" mm":null)}${r("Reading",hm(s.time)+(s.old?", late":""))}</dl>${sv}</div>`;
+  <dl class="num">${r("Today",s.tmin!=null?`${s.tmin}° to ${s.tmax}°`:null)}${r("Sun",s.rad!=null?`${s.rad} W/m²`:null)}${r("Cloud",s.cloud?esc(s.cloud):null)}${r("Wind",windTxt(s))}${r("Gusts",s.gust?s.gust+" km/h":null)}${r("Humidity",s.h!=null?s.h+"%":null)}${r("Rain last hour",s.rain1h?s.rain1h+" mm":null)}${r("Rain today",s.rain!=null?s.rain+" mm":null)}${r("Reading",hm(s.time)+(s.old?", late":""))}</dl>${sv}</div>`;
 }
 
 function drawMap(){

@@ -171,7 +171,7 @@ def zone_for(lat, lon, alt):
     dx = (lon - TEIDE[1]) * math.cos(math.radians(lat))
     ang = (math.degrees(math.atan2(dx, dy)) + 360) % 360  # bearing from Teide
     side = "North" if ang >= 300 or ang < 60 else "East" if ang < 120 else "South" if ang < 240 else "West"
-    if lat > 28.48 and lon > -16.35:
+    if lat > 28.47 and lon > -16.30:
         side = "Anaga"
     if lon < -16.80 and lat > 28.28:
         side = "Teno"
@@ -412,6 +412,70 @@ def cabildo():
     return out
 
 
+# ---------------------------------------------------------------- airports (METAR)
+AIRPORTS = {"GCXO": "Tenerife Norte airport (Los Rodeos)", "GCTS": "Tenerife Sur airport"}
+COVER = {"SKC": "clear", "CLR": "clear", "NSC": "no significant cloud", "CAVOK": "clear", "FEW": "a few clouds",
+         "SCT": "scattered cloud", "BKN": "broken cloud", "OVC": "overcast", "OVX": "sky hidden"}
+
+
+def metar():
+    """Airport weather reports from aviationweather.gov (free, no key)."""
+    rows = as_list(get_json("https://aviationweather.gov/api/data/metar?ids=" + ",".join(AIRPORTS) + "&format=json&hours=3"))
+    latest = {}
+    for r in rows:
+        k = r.get("icaoId")
+        if k in AIRPORTS and (k not in latest or (r.get("reportTime") or "") > (latest[k].get("reportTime") or "")):
+            latest[k] = r
+    out = []
+    for icao, r in latest.items():
+        t, dp = num(r.get("temp")), num(r.get("dewp"))
+        lat, lon, alt = num(r.get("lat")), num(r.get("lon")), num(r.get("elev"))
+        tt = parse_time(r.get("reportTime"))
+        if t is None or not tt or not in_tenerife(lat, lon):
+            continue
+        h = None
+        if dp is not None:  # Magnus formula
+            h = round(100 * math.exp(17.625 * dp / (243.04 + dp)) / math.exp(17.625 * t / (243.04 + t)))
+        kt, gk = num(r.get("wspd")), num(r.get("wgst"))
+        wdir = r.get("wdir")
+        clouds = r.get("clouds") or []
+        layers = ", ".join(f'{COVER.get(c.get("cover"), c.get("cover"))} at {int(c["base"]):,} ft'
+                           for c in clouds if c.get("base") is not None)
+        cover = r.get("cover") or (clouds[-1].get("cover") if clouds else "")
+        if "CAVOK" in (r.get("rawOb") or ""):
+            cover, layers = "CAVOK", "clear (CAVOK)"
+        wx = (r.get("wxString") or "").upper()
+        elev = sun_elevation(lat, lon, tt)
+        if any(x in wx for x in ("RA", "DZ", "SH", "TS", "GR")):
+            sky = "rain"
+        elif "FG" in wx or ("BR" in wx and cover in ("BKN", "OVC", "OVX")):
+            sky = "fog"
+        elif elev <= 3:
+            sky = "night"
+        elif cover in ("BKN", "OVC", "OVX"):
+            sky = "cloud"
+        elif cover == "SCT":
+            sky = "partly"
+        else:
+            sky = "sun"
+        out.append({
+            "id": f"metar-{icao}", "src": "Airport", "code": icao, "name": AIRPORTS[icao], "muni": "",
+            "lat": round(lat, 5), "lon": round(lon, 5), "alt": round(alt) if alt is not None else None,
+            "zone": zone_for(lat, lon, alt), "time": tt.strftime("%Y-%m-%dT%H:%MZ"),
+            "t": t, "h": h, "w": round(kt * 1.852, 1) if kt is not None else None,
+            "wd": wdir if isinstance(wdir, (int, float)) else None,
+            "gust": round(gk * 1.852) if gk else None,
+            "rad": None, "rain": None, "rain1h": None, "sky": sky, "clear": None,
+            "cloud": layers or COVER.get(cover, ""), "wx": wx or None, "raw": r.get("rawOb"),
+            "tmin": None, "tmax": None,
+            "spark": [[parse_time(x.get("reportTime")).strftime("%Y-%m-%dT%H:%MZ"), num(x.get("temp"))]
+                      for x in sorted(rows, key=lambda x: x.get("reportTime") or "")
+                      if x.get("icaoId") == icao and parse_time(x.get("reportTime")) and num(x.get("temp")) is not None],
+        })
+    log(f"Airports: {len(out)} METAR reports")
+    return out
+
+
 # ---------------------------------------------------------------- AEMET
 def aemet():
     key = os.environ.get("AEMET_API_KEY", "").strip()
@@ -460,10 +524,11 @@ def main():
     if len(sys.argv) != 2:
         sys.exit("usage: fetch_stations.py <output.json>")
     stations = cabildo()
-    try:
-        stations += aemet()
-    except Exception as e:  # AEMET is optional; never fail the run over it
-        log("AEMET failed:", e)
+    for extra in (metar, aemet):
+        try:
+            stations += extra()
+        except Exception as e:  # optional sources never fail the run
+            log(extra.__name__, "failed:", e)
     if not stations:
         sys.exit("No station data fetched; keeping the previous deploy.")
     names = {}
