@@ -38,6 +38,8 @@ with sync_playwright() as p:
             pg.keyboard.press("Enter")
             pg.wait_for_timeout(5000)
             print("  search pick panel:", [x for x in pg.inner_text("#panel").split("\n") if x.strip()][:5])
+            pg.wait_for_timeout(4000)
+            print("  forecast:", pg.inner_text("#fc").replace("\n", " | ")[:220] if pg.locator("#fc").count() else "none")
         for e in errs[:15]:
             print("  console", e)
         for f in failed[:15]:

@@ -155,6 +155,14 @@ a{color:var(--link)}
 .windrow{display:flex;align-items:center;gap:14px}
 .windrow svg{width:64px;height:64px;flex:none}
 .windrow .big{font-size:28px;font-weight:800;line-height:1}
+.fcsum{margin:0 0 6px;font-weight:600}
+.fcg{display:block;width:100%;height:96px}.fcg text{font:11px Archivo,sans-serif;fill:var(--mute)}
+.fct{width:100%;border-collapse:collapse;margin-top:8px;font-size:14px}
+.fct th{font-size:12px;font-weight:600;color:var(--mute);text-align:right;padding:4px;border-bottom:1px solid var(--ink)}
+.fct td{padding:4px;border-bottom:1px solid var(--rule);text-align:right;white-space:nowrap}
+.fct td:first-child{text-align:left;color:var(--mute)}.fct td.ic{width:34px;padding:0}.fct td.ic svg{width:30px;height:30px;display:block}
+.fct small{color:var(--mute)}
+.fcnote{color:var(--mute);font-size:13px;margin:8px 0 0}
 .raw{font:12px/1.4 ui-monospace,Menlo,monospace;color:var(--mute);overflow-wrap:anywhere;margin:6px 0 0}
 .acts{display:flex;gap:10px;flex-wrap:wrap;padding-top:14px}
 .acts button{font:inherit;font-weight:600;min-height:44px;padding:0 16px;border:1.5px solid var(--ink);background:var(--bg);color:var(--ink);border-radius:3px;cursor:pointer}
@@ -265,6 +273,9 @@ footer p{max-width:76ch;margin:0 0 8px}
   <p>Tap anywhere, or use your location, and the site looks up the ground height there. It then measures how quickly temperature is falling with height across the nearby stations right now, adjusts each nearby station's reading to the pin's height, and blends them. Closer stations, stations at a similar height and stations on the same side of the island count most. The ± figure grows when stations are far away or disagree.</p>
   <p>Estimates are least reliable far from any station, in deep ravines, on the high summit plateau, and when cloud sits on the slopes and the usual cooling with height flips (a temperature inversion).</p>
 
+  <h3>The 24-hour forecast</h3>
+  <p>Station and pin panels include the next 24 hours from Open-Meteo's weather models, adjusted for the height of the spot. The models are coarser than Tenerife's microclimates, so the forecast is nudged to match the live readings now, and that nudge fades out over 12 hours. Treat rain chances and timings as a guide.</p>
+
   <h3>Limits</h3>
   <ul>
     <li>Readings are automatic and not checked by a person. A sensor can drift or fail.</li>
@@ -286,6 +297,9 @@ footer p{max-width:76ch;margin:0 0 8px}
   <h3>Cómo funcionan las estimaciones de los pines</h3>
   <p>Toca cualquier punto, o usa tu ubicación, y la web consulta la altitud del terreno ahí. Después calcula cuánto baja ahora mismo la temperatura con la altura en las estaciones cercanas, ajusta la lectura de cada una a la altitud del pin y las combina. Cuentan más las estaciones más cercanas, las de altitud parecida y las de la misma vertiente de la isla. El margen ± aumenta cuando las estaciones están lejos o no coinciden.</p>
   <p>Las estimaciones son menos fiables lejos de cualquier estación, en barrancos profundos, en la meseta de la cumbre y cuando hay nubes sobre las laderas y se invierte el descenso habitual de la temperatura con la altura (inversión térmica).</p>
+  <h3>La previsión de 24 horas</h3>
+  <p>Los paneles de estaciones y pines incluyen las próximas 24 horas según los modelos meteorológicos de Open-Meteo, ajustados a la altitud del punto. Los modelos son menos detallados que los microclimas de Tenerife, así que la previsión se ajusta para coincidir con las lecturas actuales, y ese ajuste se va reduciendo en 12 horas. Toma la probabilidad y la hora de la lluvia como orientación.</p>
+
   <h3>Limitaciones</h3>
   <ul>
     <li>Las lecturas son automáticas y nadie las revisa. Un sensor puede desajustarse o fallar.</li>
@@ -301,12 +315,12 @@ footer p{max-width:76ch;margin:0 0 8px}
   <div data-lang="en">
   <p><a href="#about">About the data and how estimates work</a></p>
   <p>Measured readings, not forecasts: the Cabildo de Tenerife's AgroCabildo network reports every 10 minutes<span class="aem"></span>, and this page checks for new data every 15 minutes. Heights are in metres above sea level.</p>
-  <p>Data: <a href="https://datos.tenerife.es/">Cabildo de Tenerife</a> (CC BY 4.0)<span class="aemc"></span>. Base maps: Esri (topographic and satellite) and OpenStreetMap. Ground heights for pins: Open-Meteo elevation data, based on Copernicus DEM. Place names: <a href="https://nominatim.openstreetmap.org/">Nominatim</a>, © OpenStreetMap contributors. Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors.</p>
+  <p>Data: <a href="https://datos.tenerife.es/">Cabildo de Tenerife</a> (CC BY 4.0)<span class="aemc"></span>. Base maps: Esri (topographic and satellite) and OpenStreetMap. Ground heights for pins and the 24-hour forecast: <a href="https://open-meteo.com/">Open-Meteo</a> (elevation data based on Copernicus DEM). Place names: <a href="https://nominatim.openstreetmap.org/">Nominatim</a>, © OpenStreetMap contributors. Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors.</p>
   </div>
   <div data-lang="es">
   <p><a href="#about">Sobre los datos y cómo se calculan las estimaciones</a></p>
   <p>Lecturas medidas, no previsiones: la red AgroCabildo del Cabildo de Tenerife envía datos cada 10 minutos<span class="aem"></span>, y esta página busca datos nuevos cada 15 minutos. Las altitudes están en metros sobre el nivel del mar.</p>
-  <p>Datos: <a href="https://datos.tenerife.es/">Cabildo de Tenerife</a> (CC BY 4.0)<span class="aemc"></span>. Mapas base: Esri (topográfico y satélite) y OpenStreetMap. Altitudes de los pines: datos de elevación de Open-Meteo, basados en Copernicus DEM. Nombres de lugares: <a href="https://nominatim.openstreetmap.org/">Nominatim</a>, © colaboradores de OpenStreetMap. Datos del mapa © colaboradores de <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>.</p>
+  <p>Datos: <a href="https://datos.tenerife.es/">Cabildo de Tenerife</a> (CC BY 4.0)<span class="aemc"></span>. Mapas base: Esri (topográfico y satélite) y OpenStreetMap. Altitudes de los pines y previsión de 24 horas: <a href="https://open-meteo.com/">Open-Meteo</a> (elevación basada en Copernicus DEM). Nombres de lugares: <a href="https://nominatim.openstreetmap.org/">Nominatim</a>, © colaboradores de OpenStreetMap. Datos del mapa © colaboradores de <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>.</p>
   </div>
 </footer>
 
@@ -333,10 +347,14 @@ en:{
  mapFail:"The map couldn't load. Check your connection and reload.",
  hereNow:"Here now",readingAt:"Reading at",mUp:a=>`${a} m up`,calm:"calm",Calm:"Calm",wind:(d,v)=>`wind ${d} ${v} km/h`,hum:h=>`${h}% humidity`,rainToday:r=>`${r} mm rain today`,
  inPlaceNow:p=>`In ${p} now`,estimated:"estimated",mainStation:"Main station used",windThere:"wind there",
+ next24:"Next 24 hours",fcLoading:"Loading forecast…",fcFail:"The forecast couldn't load right now.",rainCh:"Rain",windKmh:"Wind km/h",
+ fcSum:(hi,th,lo,tl,p)=>`High ${hi}° at ${th}, low ${lo}° at ${tl}. Rain chance up to ${p}%.`,
+ fcAdj:o=>`Adjusted ${o}° to match the live readings now, fading out over 12 hours.`,fcRaw:"Matches the live readings now.",
+ fcSrc:"Forecast: Open-Meteo weather models, adjusted for height. Gusts shown in brackets when strong.",
  noEst:"Not enough station readings to estimate this spot right now.",betterTitle:"Where's better right now",searchLabel:"Search a town, village or peak",searchPh:"Search a town, village or peak",noMatch:"No place with that name in Tenerife",
  findOnMap:q=>`Find “${q}” on the map`,searching:"Searching…",kind:{municipality:"Municipality",city:"City",town:"Town",village:"Village",suburb:"District",quarter:"District",hamlet:"Hamlet",neighbourhood:"Neighbourhood",locality:"Area",peak:"Peak",beach:"Beach"},warmest:"Warmest within reach",sunniest:"Sunniest",leastWind:"Least wind",driest:"Driest air",onMap:"On map →",
  key_t:"Temperature",key_rad:"Sunshine",key_w:"Wind",key_h:"Humidity",key_rain:"Rain since midnight",
- sky:{sun:"Sunny",partly:"Sunny spells",cloud:"Cloudy",rain:"Raining",fog:"In the cloud (fog)",night:"Night",none:"No light sensor"},
+ sky:{snow:"Snow",sun:"Sunny",partly:"Sunny spells",cloud:"Cloudy",rain:"Raining",fog:"In the cloud (fog)",night:"Night",none:"No light sensor"},
  close:"Close",noSky:"No sky reading",reported:x=>`Reported: ${x}`,fogWhy:h=>`Humidity ${h}% with little light`,clearWhy:c=>`Sunlight is ${c}% of a clear sky`,
  vsName:(d,n)=>`${d}° compared with ${n}`,isYou:"This is your location",lastHours:h=>`Temperature, last ${h} hours`,
  temp:"Temperature",now:"Now",low:"Today's low",high:"Today's high",skyH:"Sky",sunshine:"Sunshine",vsClear:"Versus clear sky",cloudH:"Cloud",wxCode:"Weather code",
@@ -370,10 +388,14 @@ es:{
  mapFail:"No se pudo cargar el mapa. Comprueba tu conexión y recarga.",
  hereNow:"Ahora aquí",readingAt:"Lectura a las",mUp:a=>`a ${a} m`,calm:"en calma",Calm:"En calma",wind:(d,v)=>`viento ${d} ${v} km/h`,hum:h=>`humedad ${h}%`,rainToday:r=>`${r} mm de lluvia hoy`,
  inPlaceNow:p=>`En ${p} ahora`,estimated:"estimado",mainStation:"Estación principal usada",windThere:"viento allí",
+ next24:"Próximas 24 horas",fcLoading:"Cargando previsión…",fcFail:"No se pudo cargar la previsión ahora mismo.",rainCh:"Lluvia",windKmh:"Viento km/h",
+ fcSum:(hi,th,lo,tl,p)=>`Máxima ${hi}° a las ${th}, mínima ${lo}° a las ${tl}. Probabilidad de lluvia hasta el ${p}%.`,
+ fcAdj:o=>`Ajustada ${o}° para coincidir con las lecturas actuales; el ajuste se reduce en 12 horas.`,fcRaw:"Coincide con las lecturas actuales.",
+ fcSrc:"Previsión: modelos de Open-Meteo, ajustados por altitud. Entre paréntesis, las rachas cuando son fuertes.",
  noEst:"Ahora mismo no hay suficientes lecturas para estimar este punto.",betterTitle:"Dónde se está mejor ahora",searchLabel:"Busca un pueblo, barrio o montaña",searchPh:"Busca un pueblo, barrio o montaña",noMatch:"No hay ningún lugar con ese nombre en Tenerife",
  findOnMap:q=>`Buscar «${q}» en el mapa`,searching:"Buscando…",kind:{municipality:"Municipio",city:"Ciudad",town:"Pueblo",village:"Pueblo",suburb:"Barrio",quarter:"Barrio",hamlet:"Caserío",neighbourhood:"Barrio",locality:"Zona",peak:"Montaña",beach:"Playa"},warmest:"Lo más cálido cerca",sunniest:"Lo más soleado",leastWind:"Menos viento",driest:"Aire más seco",onMap:"En el mapa →",
  key_t:"Temperatura",key_rad:"Sol",key_w:"Viento",key_h:"Humedad",key_rain:"Lluvia desde medianoche",
- sky:{sun:"Soleado",partly:"Sol y nubes",cloud:"Nublado",rain:"Lloviendo",fog:"Dentro de la nube (niebla)",night:"Noche",none:"Sin sensor de luz"},
+ sky:{snow:"Nieve",sun:"Soleado",partly:"Sol y nubes",cloud:"Nublado",rain:"Lloviendo",fog:"Dentro de la nube (niebla)",night:"Noche",none:"Sin sensor de luz"},
  close:"Cerrar",noSky:"Sin dato del cielo",reported:x=>`Observado: ${x}`,fogWhy:h=>`Humedad del ${h}% con poca luz`,clearWhy:c=>`La luz solar es el ${c}% de la de un cielo despejado`,
  vsName:(d,n)=>`${d}° respecto a ${n}`,isYou:"Esta es tu ubicación",lastHours:h=>`Temperatura, últimas ${h} horas`,
  temp:"Temperatura",now:"Ahora",low:"Mínima de hoy",high:"Máxima de hoy",skyH:"Cielo",sunshine:"Radiación solar",vsClear:"Frente a cielo despejado",cloudH:"Nubes",wxCode:"Código de tiempo",
@@ -516,6 +538,7 @@ const ICON={
  cloud:CLOUD(-1,-2,"#e9ecef")+CLOUD(1,2),
  rain:CLOUD(0,-3,"#d9dde3")+`<g stroke="#2c62b0" stroke-width="2" stroke-linecap="round"><line x1="12" y1="25" x2="10.5" y2="29"/><line x1="17" y1="25" x2="15.5" y2="29"/><line x1="22" y1="25" x2="20.5" y2="29"/></g>`,
  fog:CLOUD(0,-5,"#eef0f2")+`<g stroke="#8a857c" stroke-width="2.2" stroke-linecap="round"><line x1="6" y1="24" x2="24" y2="24"/><line x1="9" y1="28.5" x2="27" y2="28.5"/></g>`,
+ snow:CLOUD(0,-3,"#eef0f2")+`<g fill="#7fb3d9" stroke="#2c62b0" stroke-width=".8"><circle cx="12" cy="27" r="1.8"/><circle cx="17.5" cy="28.5" r="1.8"/><circle cx="23" cy="27" r="1.8"/></g>`,
  night:`<path d="M20.5 7.5a9 9 0 1 0 5 13.6A7.5 7.5 0 0 1 20.5 7.5z" fill="#f3ecd2" ${INK}/>`,
  none:`<circle cx="16" cy="16" r="5" fill="#cfcac2" ${INK}/>`
 };
@@ -527,6 +550,45 @@ function plot(s){
   return`<span class="${cls}" style="--c:${v==null?"#cfcac2":colOf(mode,v)}"><i></i>${arrow}<b>${v==null?"":K[mode].fmt(v)}</b></span>`;
 }
 
+// ---- next 24 hours (Open-Meteo forecast, corrected to match the live readings)
+const fcCache=new Map();
+function wmoSky(c,day){if([95,96,99,51,53,55,56,57,61,63,65,66,67,80,81,82].includes(c))return"rain";if([71,73,75,77,85,86].includes(c))return"snow";if(c===45||c===48)return"fog";if(c===3)return"cloud";if(c===2)return day?"partly":"night";return day?"sun":"night"}
+async function getForecast(lat,lon,alt){
+  const k=`${lat.toFixed(3)},${lon.toFixed(3)},${alt??""}`,hit=fcCache.get(k);
+  if(hit&&Date.now()-hit.at<30*60e3)return hit.d;
+  const u=`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}${alt!=null?`&elevation=${Math.round(alt)}`:""}&hourly=temperature_2m,precipitation_probability,precipitation,cloud_cover,wind_speed_10m,wind_direction_10m,wind_gusts_10m,weather_code,is_day&forecast_hours=25&timezone=Atlantic%2FCanary&wind_speed_unit=kmh`;
+  const c=new AbortController();setTimeout(()=>c.abort(),12000);
+  const j=await(await fetch(u,{signal:c.signal})).json();
+  if(!j?.hourly?.time)throw new Error("no forecast");
+  fcCache.set(k,{at:Date.now(),d:j.hourly});return j.hourly;
+}
+function fcHtml(h,nowT){
+  const n=Math.min(25,h.time.length),raw=h.temperature_2m.slice(0,n);
+  let off=nowT!=null&&raw[0]!=null?Math.max(-5,Math.min(5,nowT-raw[0])):0;   // match the live reading, fade over 12 h
+  const T=raw.map((v,i)=>v==null?null:v+off*Math.max(0,1-i/12));
+  const hh=i=>h.time[i].slice(11,16);
+  const vals=T.filter(v=>v!=null),lo=Math.min(...vals),hi=Math.max(...vals),iLo=T.indexOf(lo),iHi=T.indexOf(hi);
+  const pmax=Math.max(0,...h.precipitation_probability.slice(0,n).map(v=>v??0));
+  const W=360,H=96,l=26,b=18,X=i=>l+i/(n-1)*(W-l-4),Y=v=>6+(1-(v-(lo-1))/((hi+1)-(lo-1)))*(H-b-6);
+  const line=T.map((v,i)=>v==null?"":`${X(i).toFixed(1)},${Y(v).toFixed(1)}`).filter(Boolean).join(" ");
+  const bars=h.precipitation_probability.slice(0,n).map((p,i)=>p>=10?`<rect x="${(X(i)-4).toFixed(1)}" y="${(H-b-(p/100)*(H-b-6)).toFixed(1)}" width="8" height="${((p/100)*(H-b-6)).toFixed(1)}" fill="#3d9bd1" fill-opacity=".35"/>`:"").join("");
+  const rows=[0,3,6,9,12,15,18,21,24].filter(i=>i<n).map(i=>{const k=wmoSky(h.weather_code[i],h.is_day[i]);const wd=h.wind_direction_10m[i];
+    return`<tr><td>${i===0?t("now"):hh(i)}</td><td class="ic"><svg viewBox="0 0 32 32" aria-label="${esc(SKY[k]||"")}">${ICON[k]||ICON.none}</svg></td><td><b>${Math.round(T[i])}°</b></td><td>${h.precipitation_probability[i]??0}%</td><td>${compassT(wd)} ${Math.round(h.wind_speed_10m[i])}${h.wind_gusts_10m[i]>=40?` <small>(${Math.round(h.wind_gusts_10m[i])})</small>`:""}</td></tr>`}).join("");
+  return`<h3>${t("next24")}</h3>
+   <p class="fcsum num">${t("fcSum",Math.round(hi),hh(iHi),Math.round(lo),hh(iLo),pmax)}</p>
+   <svg class="fcg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">${bars}
+    <text x="0" y="${Y(hi)+4}">${Math.round(hi)}°</text><text x="0" y="${Y(lo)+4}">${Math.round(lo)}°</text>
+    <polyline points="${line}" fill="none" stroke="var(--ink)" stroke-width="2" vector-effect="non-scaling-stroke"/>
+    <text x="${l}" y="${H-3}">${hh(0)}</text><text x="${X(12)}" y="${H-3}" text-anchor="middle">${hh(12)}</text><text x="${W-4}" y="${H-3}" text-anchor="end">${hh(n-1)}</text></svg>
+   <table class="num fct"><thead><tr><th></th><th></th><th>${t("temp")}</th><th>${t("rainCh")}</th><th>${t("windKmh")}</th></tr></thead><tbody>${rows}</tbody></table>
+   <p class="fcnote">${Math.abs(off)>=0.3?t("fcAdj",(off>0?"+":"−")+F(Math.abs(off))):t("fcRaw")} ${t("fcSrc")}</p>`;
+}
+async function fillForecast(lat,lon,alt,nowT){
+  const box=$("#fc");if(!box)return;const key=`${lat},${lon}`;box.dataset.k=key;
+  try{const h=await getForecast(lat,lon,alt);const b2=$("#fc");if(b2&&b2.dataset.k===key)b2.innerHTML=fcHtml(h,nowT)}
+  catch(e){const b2=$("#fc");if(b2&&b2.dataset.k===key)b2.innerHTML=`<h3>${t("next24")}</h3><p class="fcnote">${t("fcFail")}</p>`}
+}
+const fcSlot=()=>`<div class="blk" id="fc"><h3>${t("next24")}</h3><p class="fcnote">${t("fcLoading")}</p></div>`;
 let openId=null,lastFocus=null;
 function tchart(s){
   const p=(s.spark||[]).filter(x=>x[1]!=null);if(p.length<3)return"";
@@ -559,6 +621,7 @@ function panelHtml(s){
   <div class="hero"><svg viewBox="0 0 32 32" aria-hidden="true">${ICON[s.sky]||ICON.none}</svg><div class="tt num">${F(s.t)}°</div><div class="sk">${s.sky?SKY[s.sky]:t("noSky")}<small>${why}</small></div></div>
   ${d!=null?`<p class="vs num ${d>=0?"warm":"cool"}">${t("vsName",(d>=0?"+":"−")+F(Math.abs(d)),esc(m.name))}</p>`:s.id===homeId?`<p class="vs">${t("isYou")}</p>`:""}
   ${tchart(s)}
+  ${fcSlot()}
   <div class="blk"><h3>${t("temp")}</h3><dl class="rows num">${r(t("now"),F(s.t)+"°C")}${r(t("low"),s.tmin!=null?F(s.tmin)+"°":null)}${r(t("high"),s.tmax!=null?F(s.tmax)+"°":null)}</dl></div>
   ${skyRows?`<div class="blk"><h3>${t("skyH")}</h3><dl class="rows num">${skyRows}</dl></div>`:""}
   <div class="blk"><h3>${t("windH")}</h3><div class="windrow">${windRose(s)}<div><div class="big num">${s.w==null?"–":s.w<2?t("Calm"):Math.round(s.w)+" km/h"}</div><div style="color:var(--mute)">${s.w!=null&&s.w>=2&&s.wd!=null?t("fromDir",DIRS[compass(s.wd)],s.wd):""}${s.gust?t("gusts",s.gust):""}</div></div></div></div>
@@ -575,7 +638,7 @@ function openPanel(id){
   const s=S.find(x=>x.id===id);if(!s)return;
   if(!openId)lastFocus=document.activeElement;
   openId=id;const P=$("#panel");
-  P.innerHTML=panelHtml(s);bindPanel(id);P.classList.add("open");P.setAttribute("aria-hidden","false");P.scrollTop=0;
+  P.innerHTML=panelHtml(s);bindPanel(id);fillForecast(s.lat,s.lon,s.alt,s.t);P.classList.add("open");P.setAttribute("aria-hidden","false");P.scrollTop=0;
   drawMap();setTimeout(()=>$("#px")?.focus({preventScroll:true}),60);
 }
 function closePanel(){if(pinMarker){pinMarker.remove();pinMarker=null;pin=null}const P=$("#panel");P.classList.remove("open");P.setAttribute("aria-hidden","true");openId=null;drawMap();lastFocus?.focus?.({preventScroll:true})}
@@ -603,7 +666,7 @@ function section(){
   if(m&&m.id==="gps"&&m.alt!=null)secPts.push({s:m,x:x(m.t),y:y(m.alt)});
   const sel=secPts.find(q=>q.s.id===secSel);
   if(sel)g+=`<circle cx="${sel.x.toFixed(1)}" cy="${sel.y.toFixed(1)}" r="10" fill="none" stroke="var(--ink)" stroke-width="2.5"/>`;
-  const lab=[L.reduce((a,b)=>b.t>a.t?b:a),L.reduce((a,b)=>b.t<a.t?b:a)];if(m&&!lab.includes(m))lab.push(m);
+  const lab=L.length?[L.reduce((a,b)=>b.t>a.t?b:a),L.reduce((a,b)=>b.t<a.t?b:a)]:[];if(m&&!lab.includes(m))lab.push(m);
   const pos=lab.map(s=>({s,cx:x(s.t),ly:Math.min(y(s.alt)+4,H-pb-6)})).sort((a,b)=>b.ly-a.ly);
   for(let i=1;i<pos.length;i++)if(pos[i-1].ly-pos[i].ly<16)pos[i].ly=pos[i-1].ly-16;
   g+=pos.map(({s,cx,ly})=>{const right=cx<W*.6,nm=narrow&&s.name.length>20?s.name.slice(0,18)+"…":s.name;return`<text class="lb" x="${cx+(right?10:-10)}" y="${ly}" text-anchor="${right?"start":"end"}">${esc(nm)} ${F(s.t)}°</text>`}).join("");
@@ -636,7 +699,7 @@ function table(){
   document.querySelectorAll("th button").forEach(b=>{if(b.dataset.s===sortKey)b.dataset.on=sortDir>0?"up":"";else delete b.dataset.on});
 }
 
-function render(){answer();drawMap();section();table();if(openId==="pin"&&pin&&pin.e){pin.e=estimate(pin)||pin.e;$("#panel").innerHTML=pinPanelHtml();$("#px").onclick=closePanel;return}if(openId&&S.some(x=>x.id===openId)&&$("#panel").classList.contains("open")){$("#panel").innerHTML=panelHtml(S.find(x=>x.id===openId));bindPanel(openId)}}
+function render(){answer();drawMap();section();table();if(openId==="pin"&&pin&&pin.e){pin.e=estimate(pin)||pin.e;$("#panel").innerHTML=pinPanelHtml();$("#px").onclick=closePanel;fillForecast(pin.lat,pin.lon,pin.alt,pin.e.est);return}if(openId&&S.some(x=>x.id===openId)&&$("#panel").classList.contains("open")){const st=S.find(x=>x.id===openId);$("#panel").innerHTML=panelHtml(st);bindPanel(openId);fillForecast(st.lat,st.lon,st.alt,st.t)}}
 function focusOn(id){const mk=markers.find(m=>m.sid===id);if(!mk)return;map.setView(mk.getLatLng(),12);openPanel(id)}
 
 document.querySelectorAll(".bases button").forEach(b=>b.addEventListener("click",()=>setBase(b.dataset.b)));
@@ -740,7 +803,9 @@ function pinPanelHtml(){
   return`<div class="ph"><div><h2 id="pn">${esc(pinTitle(p))}</h2><div class="z">${p.name?.muni?esc(p.name.muni)+" · ":""}${p.alt!=null?t("aboutM",Math.round(p.alt)):t("hUnknown")}${p.you?" · "+t("yourLocTag"):""}</div></div><button class="x" id="px" aria-label="${t("close")}">×</button></div>
   <div class="hero"><svg viewBox="0 0 32 32" aria-hidden="true">${ICON[e.sky]||ICON.none}</svg><div class="tt num">${F(e.est)}°</div><div class="sk">${t("estPm",F(e.unc))}<small>${e.sky?t("nearbySky",SKY[e.sky].toLowerCase()):""}</small></div></div>
   ${d!=null?`<p class="vs num ${d>=0?"warm":"cool"}">${t("vsName",(d>=0?"+":"−")+F(Math.abs(d)),esc(m.name))}</p>`:""}
+  ${fcSlot()}
   <div class="blk"><h3>${t("howTitle")}</h3><p style="margin:0 0 8px;font-size:15px">${t("howText",F(-e.b*100,2))}</p>
+
   <table class="num" style="font-size:14px"><thead><tr><th>${t("th2_station")}</th><th>${t("th2_reads")}</th><th>${t("th2_at")}</th><th>${t("th2_w")}</th></tr></thead><tbody>${rows}</tbody></table></div>
   <div class="blk" style="color:var(--mute);font-size:14px">${t("pinNote")}</div>`;
 }
@@ -761,7 +826,7 @@ async function dropPin(lat,lon,you=false,knownAlt,knownName){
   if(!pin||pin.lat!==lat||pin.lon!==lon)return;
   pin.e=estimate({...here,alt:pin.alt});
   if(!pin.e){P.innerHTML=`<div class="ph"><div><h2 id="pn">${esc(pinTitle(pin))}</h2><div class="z">${t("noEst")}</div></div><button class="x" id="px" aria-label="${t("close")}">×</button></div>`;$("#px").onclick=closePanel;return pin}
-  P.innerHTML=pinPanelHtml();$("#px").onclick=closePanel;
+  P.innerHTML=pinPanelHtml();$("#px").onclick=closePanel;fillForecast(pin.lat,pin.lon,pin.alt,pin.e.est);
   return pin;
 }
 function makeGpsHome(g){ // a virtual station at the user's position, from the estimate
