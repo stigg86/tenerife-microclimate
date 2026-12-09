@@ -19,7 +19,7 @@ concurrency:
 jobs:
   build-and-deploy:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 25
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -33,6 +33,7 @@ jobs:
       - name: Fetch station readings
         env:
           AEMET_API_KEY: ${{ secrets.AEMET_API_KEY }}
+          SENSOR_CACHE_URL: https://stigg86.github.io/tenerife-microclimate/data/sensors.json
         run: |
           mkdir -p _site/data
           cp index.html _site/

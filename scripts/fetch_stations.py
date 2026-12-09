@@ -15,8 +15,9 @@ import math
 import os
 import sys
 import time
-import urllib.error
-import urllib.request
+import http.client
+import threading
+import urllib.parse
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
@@ -27,30 +28,58 @@ UA = "tenerife-microclimate/1.0 (GitHub Actions; open-source weather map)"
 WANTED = ("TEMP", "HUM", "WSP", "WDR", "RAIN", "RAD")
 BBOX = (27.95, 28.65, -16.98, -16.05)  # lat min, lat max, lon min, lon max
 TEIDE = (28.2723, -16.6425)
-WORKERS = 3
+WORKERS = 4
+SENSOR_CACHE_URL = os.environ.get("SENSOR_CACHE_URL", "")
+SENSOR_MAP_OUT = None
 
 
 def log(*a):
     print(*a, file=sys.stderr, flush=True)
 
 
-def get_raw(url, tries=4):
+_local = threading.local()
+
+
+def _conn(host):
+    pool = getattr(_local, "pool", None)
+    if pool is None:
+        pool = _local.pool = {}
+    c = pool.get(host)
+    if c is None:
+        c = pool[host] = http.client.HTTPSConnection(host, timeout=45)
+    return c
+
+
+def get_raw(url, tries=5):
+    """GET with one kept-alive HTTPS connection per thread and host.
+
+    The Cabildo server is slow to accept new TLS handshakes, so reusing
+    connections matters far more than parallelism.
+    """
+    u = urllib.parse.urlsplit(url)
+    path = u.path + ("?" + u.query if u.query else "")
     for k in range(tries):
+        c = _conn(u.netloc)
         try:
-            req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "application/json"})
-            with urllib.request.urlopen(req, timeout=60) as r:
-                return r.read()
-        except urllib.error.HTTPError as e:
-            if e.code in (400, 404, 422):
+            c.request("GET", path, headers={"User-Agent": UA, "Accept": "application/json", "Connection": "keep-alive"})
+            r = c.getresponse()
+            body = r.read()
+            if r.status == 200:
+                return body
+            if r.status in (301, 302, 303, 307, 308) and r.getheader("Location"):
+                return get_raw(urllib.parse.urljoin(url, r.getheader("Location")), tries - 1)
+            if r.status in (400, 404, 422):
                 return None
-            if e.code in (429, 500, 502, 503, 504):
-                time.sleep(1.5 * 2 ** k)
-                continue
-            log("HTTP", e.code, url)
-            return None
-        except (urllib.error.URLError, TimeoutError, ConnectionError) as e:
-            log("net error", e, url)
-            time.sleep(2 ** k)
+            log("HTTP", r.status, url)
+            time.sleep(1.5 * 2 ** k)
+        except (OSError, http.client.HTTPException) as e:
+            try:
+                c.close()
+            finally:
+                _local.pool.pop(u.netloc, None)
+            if k == tries - 1:
+                log("net error", e, url)
+            time.sleep(1 + k)
     return None
 
 
@@ -164,10 +193,8 @@ def cabildo():
     stations = as_list(get_json(f"{BASE}/stations"))
     log(f"Cabildo: {len(stations)} stations listed")
     now = datetime.now(timezone.utc)
-    d0 = (now - timedelta(days=1)).strftime("%Y-%m-%d")
+    d0 = (now - timedelta(hours=13)).strftime("%Y-%m-%d")
     d1 = now.strftime("%Y-%m-%d")
-
-    debug = {"done": False}
 
     def find_sensors(obj):
         """Every dict anywhere in the reply that carries a sensor id."""
@@ -200,9 +227,6 @@ def cabildo():
     def sensors_of(st):
         sid = st.get("id_weatherstation")
         info = get_json(f"{BASE}/stations/{sid}/sensors")
-        if info is not None and not debug["done"]:
-            debug["done"] = True
-            log("DEBUG sensors reply:", json.dumps(info, ensure_ascii=False)[:1500])
         out = {}
         for s in find_sensors(info):
             k = kind_of(s)
@@ -210,14 +234,20 @@ def cabildo():
                 out[k] = (s.get("id_weatherstationsensor"), str(s.get("unit") or ""))
         return out
 
+    def values_in(obj):
+        """Reading dicts anywhere in the reply ({readings:{sensors:[{values:[...]}]}} today)."""
+        if isinstance(obj, dict):
+            if "observation_date" in obj:
+                return [obj]
+            return [r for v in obj.values() for r in values_in(v)]
+        if isinstance(obj, list):
+            return [r for v in obj for r in values_in(v)]
+        return []
+
     def readings(sid, sen):
         reply = get_json(f"{BASE}/readings/station/{sid}/sensor/{sen}/from/{d0}/to/{d1}/1")
-        if reply is not None and not debug.get("r"):
-            debug["r"] = True
-            log("DEBUG readings reply:", json.dumps(reply, ensure_ascii=False)[:800])
-        rows = as_list(reply)
         out = []
-        for r in rows:
+        for r in values_in(reply):
             t = parse_time(r.get("observation_date"))
             v = num(r.get("validated_value"))
             if v is None:
@@ -227,8 +257,21 @@ def cabildo():
         out.sort()
         return out
 
+    cache = {}
+    prev = get_json(SENSOR_CACHE_URL) if SENSOR_CACHE_URL else None
+    if isinstance(prev, dict) and prev.get("built", "") > (now - timedelta(days=7)).strftime("%Y-%m-%d"):
+        cache = {int(k): {a: tuple(v) for a, v in m.items()} for k, m in prev.get("stations", {}).items()}
+        log(f"Cabildo: sensor list for {len(cache)} stations taken from cache")
+
+    def sensors_cached(st):
+        sid = st.get("id_weatherstation")
+        return cache.get(sid) or sensors_of(st)
+
     with ThreadPoolExecutor(WORKERS) as ex:
-        sensor_maps = list(ex.map(sensors_of, stations))
+        sensor_maps = list(ex.map(sensors_cached, stations))
+    global SENSOR_MAP_OUT
+    SENSOR_MAP_OUT = {"built": prev.get("built") if cache and isinstance(prev, dict) else now.strftime("%Y-%m-%d"),
+                      "stations": {str(st.get("id_weatherstation")): m for st, m in zip(stations, sensor_maps) if m}}
 
     jobs = []
     for st, sm in zip(stations, sensor_maps):
@@ -290,7 +333,7 @@ def cabildo():
             # If the sensor reports a running total instead of 10-minute amounts,
             # the series never drops and summing it overshoots: use the increase.
             rising = all(b >= a for a, b in zip(rain_series, rain_series[1:]))
-            if rising and rain_series[-1] > 0 and rain > 3 * rain_series[-1]:
+            if rising and rain_series[-1] > rain_series[0] and rain > 3 * rain_series[-1]:
                 rain = rain_series[-1] - rain_series[0]
             rain = round(rain, 1) if rain < 500 else None
 
@@ -380,6 +423,9 @@ def main():
     os.makedirs(os.path.dirname(os.path.abspath(sys.argv[1])), exist_ok=True)
     with open(sys.argv[1], "w", encoding="utf-8") as f:
         json.dump(doc, f, ensure_ascii=False, separators=(",", ":"))
+    if SENSOR_MAP_OUT and SENSOR_MAP_OUT["stations"]:
+        with open(os.path.join(os.path.dirname(os.path.abspath(sys.argv[1])), "sensors.json"), "w", encoding="utf-8") as f:
+            json.dump(SENSOR_MAP_OUT, f, separators=(",", ":"))
     log(f"Wrote {len(stations)} stations to {sys.argv[1]}")
 
 
