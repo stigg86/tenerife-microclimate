@@ -19,6 +19,7 @@ QUERY = f"""[out:json][timeout:120];
   node["natural"~"^(peak|volcano)$"]["name"]({BBOX});
   node["natural"="beach"]["name"]({BBOX});
   way["natural"="beach"]["name"]({BBOX});
+  relation["boundary"="administrative"]["admin_level"="8"]["name"]({BBOX});
 );
 out center tags;"""
 SERVERS = ["https://overpass-api.de/api/interpreter", "https://overpass.private.coffee/api/interpreter",
@@ -26,7 +27,10 @@ SERVERS = ["https://overpass-api.de/api/interpreter", "https://overpass.private.
 GEONAMES = "https://download.geonames.org/export/dump/ES.zip"
 LAT0, LON0, LAT1, LON1 = 27.98, -16.95, 28.62, -16.08
 UA = "tenerife-microclimate/1.0 (https://github.com/Stigg86/tenerife-microclimate; one-off place list)"
-RANK = {"city": 0, "town": 1, "village": 2, "suburb": 3, "quarter": 4, "hamlet": 5, "neighbourhood": 6,
+# Common short names people type, mapped to the place they mean.
+ALIASES = [["La Laguna", 28.4874, -16.3159, "town", None], ["Santa Cruz", 28.4636, -16.2518, "city", None],
+           ["Puerto Cruz", 28.4140, -16.5480, "town", None], ["Las Américas", 28.0602, -16.7310, "suburb", None]]
+RANK = {"municipality": 1, "city": 0, "town": 1, "village": 2, "suburb": 3, "quarter": 4, "hamlet": 5, "neighbourhood": 6,
         "beach": 7, "peak": 8, "volcano": 8, "locality": 9}
 
 
@@ -88,6 +92,8 @@ def geonames():
                 tags["natural"] = "peak"
                 if ele and ele != "-9999":
                     tags["ele"] = ele
+            elif code == "ADM3":
+                tags["boundary"] = "administrative"
             elif code == "BCH":
                 tags["natural"] = "beach"
             else:
@@ -110,6 +116,8 @@ def main(out_path):
         if not name or lat is None or lon is None:
             continue
         kind = tags.get("place") or tags.get("natural")
+        if tags.get("boundary") == "administrative":
+            kind = "municipality"
         if kind not in RANK:
             continue
         extra = None
@@ -130,6 +138,13 @@ def main(out_path):
             continue
         seen.add(key)
         rows.append([name, round(lat, 5), round(lon, 5), "peak" if kind == "volcano" else kind, extra])
+    names = {fold(r[0]) for r in rows}
+    for a in ALIASES:
+        if fold(a[0]) not in names:
+            rows.append(a)
+    # a municipality that shares its name with a town/village we already have is redundant
+    settled = {fold(r[0]) for r in rows if r[3] != "municipality"}
+    rows = [r for r in rows if not (r[3] == "municipality" and fold(r[0]) in settled)]
     rows.sort(key=lambda r: (RANK[r[3]], -(r[4] or 0) if r[3] not in ("peak",) else 0, fold(r[0])))
     with open(out_path, "w", encoding="utf-8") as f:
         json.dump(rows, f, ensure_ascii=False, separators=(",", ":"))

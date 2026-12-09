@@ -62,6 +62,7 @@ a{color:var(--link)}
 #townlist li[aria-selected=true],#townlist li:hover{background:var(--soft)}
 #townlist li span{color:var(--mute);font-size:14px;white-space:nowrap}
 #townlist li.none{color:var(--mute);cursor:default}
+#townlist li.web{font-weight:600}
 #nearnote{margin:0 0 6px;color:var(--mute);font-size:15px;max-width:70ch}#nearnote:empty{display:none}
 #nearnote b{color:var(--ink)}
 #nearnote button{font:inherit;font-size:14px;background:none;border:1px solid var(--rule);border-radius:3px;color:var(--ink);padding:6px 10px;margin:6px 6px 0 0;min-height:36px;cursor:pointer}
@@ -333,7 +334,7 @@ en:{
  hereNow:"Here now",readingAt:"Reading at",mUp:a=>`${a} m up`,calm:"calm",Calm:"Calm",wind:(d,v)=>`wind ${d} ${v} km/h`,hum:h=>`${h}% humidity`,rainToday:r=>`${r} mm rain today`,
  inPlaceNow:p=>`In ${p} now`,estimated:"estimated",mainStation:"Main station used",windThere:"wind there",
  noEst:"Not enough station readings to estimate this spot right now.",betterTitle:"Where's better right now",searchLabel:"Search a town, village or peak",searchPh:"Search a town, village or peak",noMatch:"No place with that name in Tenerife",
- kind:{city:"City",town:"Town",village:"Village",suburb:"District",quarter:"District",hamlet:"Hamlet",neighbourhood:"Neighbourhood",locality:"Area",peak:"Peak",beach:"Beach"},warmest:"Warmest within reach",sunniest:"Sunniest",leastWind:"Least wind",driest:"Driest air",onMap:"On map →",
+ findOnMap:q=>`Find “${q}” on the map`,searching:"Searching…",kind:{municipality:"Municipality",city:"City",town:"Town",village:"Village",suburb:"District",quarter:"District",hamlet:"Hamlet",neighbourhood:"Neighbourhood",locality:"Area",peak:"Peak",beach:"Beach"},warmest:"Warmest within reach",sunniest:"Sunniest",leastWind:"Least wind",driest:"Driest air",onMap:"On map →",
  key_t:"Temperature",key_rad:"Sunshine",key_w:"Wind",key_h:"Humidity",key_rain:"Rain since midnight",
  sky:{sun:"Sunny",partly:"Sunny spells",cloud:"Cloudy",rain:"Raining",fog:"In the cloud (fog)",night:"Night",none:"No light sensor"},
  close:"Close",noSky:"No sky reading",reported:x=>`Reported: ${x}`,fogWhy:h=>`Humidity ${h}% with little light`,clearWhy:c=>`Sunlight is ${c}% of a clear sky`,
@@ -370,7 +371,7 @@ es:{
  hereNow:"Ahora aquí",readingAt:"Lectura a las",mUp:a=>`a ${a} m`,calm:"en calma",Calm:"En calma",wind:(d,v)=>`viento ${d} ${v} km/h`,hum:h=>`humedad ${h}%`,rainToday:r=>`${r} mm de lluvia hoy`,
  inPlaceNow:p=>`En ${p} ahora`,estimated:"estimado",mainStation:"Estación principal usada",windThere:"viento allí",
  noEst:"Ahora mismo no hay suficientes lecturas para estimar este punto.",betterTitle:"Dónde se está mejor ahora",searchLabel:"Busca un pueblo, barrio o montaña",searchPh:"Busca un pueblo, barrio o montaña",noMatch:"No hay ningún lugar con ese nombre en Tenerife",
- kind:{city:"Ciudad",town:"Pueblo",village:"Pueblo",suburb:"Barrio",quarter:"Barrio",hamlet:"Caserío",neighbourhood:"Barrio",locality:"Zona",peak:"Montaña",beach:"Playa"},warmest:"Lo más cálido cerca",sunniest:"Lo más soleado",leastWind:"Menos viento",driest:"Aire más seco",onMap:"En el mapa →",
+ findOnMap:q=>`Buscar «${q}» en el mapa`,searching:"Buscando…",kind:{municipality:"Municipio",city:"Ciudad",town:"Pueblo",village:"Pueblo",suburb:"Barrio",quarter:"Barrio",hamlet:"Caserío",neighbourhood:"Barrio",locality:"Zona",peak:"Montaña",beach:"Playa"},warmest:"Lo más cálido cerca",sunniest:"Lo más soleado",leastWind:"Menos viento",driest:"Aire más seco",onMap:"En el mapa →",
  key_t:"Temperatura",key_rad:"Sol",key_w:"Viento",key_h:"Humedad",key_rain:"Lluvia desde medianoche",
  sky:{sun:"Soleado",partly:"Sol y nubes",cloud:"Nublado",rain:"Lloviendo",fog:"Dentro de la nube (niebla)",night:"Noche",none:"Sin sensor de luz"},
  close:"Cerrar",noSky:"Sin dato del cielo",reported:x=>`Observado: ${x}`,fogWhy:h=>`Humedad del ${h}% con poca luz`,clearWhy:c=>`La luz solar es el ${c}% de la de un cielo despejado`,
@@ -774,21 +775,28 @@ map.on?.("click",e=>{if(S.length)dropPin(e.latlng.lat,e.latlng.lng)});
 // ---- search a town, village or peak (local list, filtered on the device)
 let PLACES=null;
 const fold=x=>x.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9ñ ]+/g," ").replace(/\s+/g," ").trim();
-async function loadPlaces(){if(PLACES)return PLACES;try{const r=await fetch("places/places.json",{cache:"force-cache"});if(r.ok){const j=await r.json();PLACES=j.map(([n,la,lo,k,x])=>({n,la,lo,k,x,f:fold(n)}))}}catch(e){}
-  if(!PLACES)PLACES=S.map(s=>({n:s.name,la:s.lat,lo:s.lon,k:"station",x:s.alt,f:fold(s.name)}));return PLACES}
+async function loadPlaces(){if(PLACES)return PLACES;try{const r=await fetch("places/places.json",{cache:"no-cache"});if(r.ok){const j=await r.json();PLACES=j.map(([n,la,lo,k,x])=>({n,la,lo,k,x,f:fold(n)}))}}catch(e){}
+  return PLACES||S.map(s=>({n:s.name,la:s.lat,lo:s.lon,k:"station",x:s.alt,f:fold(s.name)}))} // station names only until the list loads; retried next time
 const townIn=$("#town"),townList=$("#townlist");let townHits=[],townIdx=-1;
-function kindLabel(p){if(p.k==="station")return t("station");const k=t("kind")[p.k]||"";return p.k==="peak"&&p.x?`${k} · ${p.x.toLocaleString(lang==="es"?"es-ES":"en-GB")} m`:k}
+function kindLabel(p){if(p.k==="station")return t("station");if(p.k==="municipality")return t("kind").municipality;const k=t("kind")[p.k]||"";return p.k==="peak"&&p.x?`${k} · ${p.x.toLocaleString(lang==="es"?"es-ES":"en-GB")} m`:k}
 async function townSearch(){
   const q=fold(townIn.value);if(q.length<2){townClose();return}
-  const P=await loadPlaces(),words=q.split(" ");
-  const score=p=>{if(p.f===q)return 0;if(p.f.startsWith(q))return 1;if(p.f.split(" ").some(w=>w.startsWith(q)))return 2;if(words.every(w=>p.f.includes(w)))return 3;return 9};
+  const P=await loadPlaces(),STOP=new Set(["de","del","la","las","el","los","y"]);
+  const words=q.split(" ").filter(w=>!STOP.has(w)),core=words.join(" ");
+  const score=p=>{if(p.f===q)return 0;if(p.f.startsWith(q))return 1;const pw=p.f.split(" ").filter(w=>!STOP.has(w));
+    if(pw.join(" ")===core)return 0;if(pw.join(" ").startsWith(core))return 1;if(pw.some(w=>w.startsWith(q)))return 2;
+    if(words.length&&words.every(w=>pw.some(x=>x.startsWith(w))))return 3;return 9};
   townHits=P.map((p,i)=>({p,s:score(p),i})).filter(h=>h.s<9).sort((a,b)=>a.s-b.s||a.i-b.i).slice(0,8).map(h=>h.p);
   townIdx=townHits.length?0:-1;townDraw();
 }
 function townDraw(){
-  townList.innerHTML=townHits.length?townHits.map((p,i)=>`<li role="option" id="town-${i}" aria-selected="${i===townIdx}" data-i="${i}">${esc(p.n)}<span>${esc(kindLabel(p))}</span></li>`).join(""):`<li class="none" role="option" aria-disabled="true">${t("noMatch")}</li>`;
+  const q=townIn.value.trim(),web=townHits.length<3&&q.length>=3;
+  townList.innerHTML=(townHits.length?townHits.map((p,i)=>`<li role="option" id="town-${i}" aria-selected="${i===townIdx}" data-i="${i}">${esc(p.n)}<span>${esc(kindLabel(p))}</span></li>`).join(""):"")+
+    (web?`<li role="option" id="town-web" class="web" data-web="1" aria-selected="${townIdx===-1}">${t("findOnMap",esc(q))}<span>OpenStreetMap</span></li>`:"")+
+    (!townHits.length&&!web?`<li class="none" role="option" aria-disabled="true">${t("noMatch")}</li>`:"");
   townList.hidden=false;townIn.setAttribute("aria-expanded","true");
-  if(townIdx>=0){townIn.setAttribute("aria-activedescendant","town-"+townIdx);townList.children[townIdx]?.scrollIntoView({block:"nearest"})}else townIn.removeAttribute("aria-activedescendant");
+  if(townIdx===-1&&web)townIn.setAttribute("aria-activedescendant","town-web");
+  else if(townIdx>=0){townIn.setAttribute("aria-activedescendant","town-"+townIdx);townList.children[townIdx]?.scrollIntoView({block:"nearest"})}else townIn.removeAttribute("aria-activedescendant");
 }
 function townClose(){townList.hidden=true;townIn.setAttribute("aria-expanded","false");townIn.removeAttribute("aria-activedescendant");townHits=[];townIdx=-1}
 function townPick(p){
@@ -803,10 +811,23 @@ townIn.addEventListener("keydown",e=>{
   if(townList.hidden&&e.key!=="Escape")return;
   if(e.key==="ArrowDown"){e.preventDefault();townIdx=Math.min(townHits.length-1,townIdx+1);townDraw()}
   else if(e.key==="ArrowUp"){e.preventDefault();townIdx=Math.max(0,townIdx-1);townDraw()}
-  else if(e.key==="Enter"){e.preventDefault();townPick(townHits[townIdx])}
+  else if(e.key==="Enter"){e.preventDefault();if(townIdx>=0)townPick(townHits[townIdx]);else if(townIn.value.trim().length>=3)townWeb(townIn.value.trim())}
   else if(e.key==="Escape"){townClose()}
 });
-townList.addEventListener("pointerdown",e=>{const li=e.target.closest("li[data-i]");if(li){e.preventDefault();townPick(townHits[+li.dataset.i])}});
+townList.addEventListener("pointerdown",e=>{const li=e.target.closest("li[data-i],li[data-web],li[data-wi]");if(!li)return;e.preventDefault();
+  if(li.dataset.i!=null)townPick(townHits[+li.dataset.i]);else if(li.dataset.wi!=null)townPick(webHits[+li.dataset.wi]);else townWeb(townIn.value.trim())});
+// one OpenStreetMap search when asked for (never while typing), limited to Tenerife
+let webHits=[];
+async function townWeb(q){
+  townList.innerHTML=`<li class="none">${t("searching")}</li>`;townList.hidden=false;
+  let res=[];
+  try{const c=new AbortController();setTimeout(()=>c.abort(),12000);
+    const u=`https://nominatim.openstreetmap.org/search?format=jsonv2&q=${encodeURIComponent(q)}&viewbox=-16.95,28.62,-16.08,27.98&bounded=1&limit=6&accept-language=es`;
+    res=await(await fetch(u,{signal:c.signal})).json()}catch(e){}
+  webHits=(Array.isArray(res)?res:[]).map(r=>({n:(r.name||r.display_name.split(",")[0]).trim(),la:+r.lat,lo:+r.lon,k:"web",x:null,sub:r.display_name.split(",").slice(1,3).join(",").trim()}));
+  townList.innerHTML=webHits.length?webHits.map((p,i)=>`<li role="option" data-wi="${i}" aria-selected="false">${esc(p.n)}<span>${esc(p.sub)}</span></li>`).join(""):`<li class="none" role="option" aria-disabled="true">${t("noMatch")}</li>`;
+  if(webHits.length===1)townPick(webHits[0]);
+}
 document.addEventListener("pointerdown",e=>{if(!e.target.closest(".find"))townClose()});
 window.__mct={map,dropPin,townPick:n=>loadPlaces().then(P=>townPick(P.find(p=>fold(p.n)===fold(n))))}; // used by the automated page check
 $("#nearnote").addEventListener("click",e=>{const el=e.target.closest("button[data-id]");if(!el)return;homeId=el.dataset.id;$("#home").value=homeId;store.set("mct-home",homeId);sizeSelect();render();$("#nearnote").innerHTML=t("switched",esc(S.find(x=>x.id===homeId).name))});
