@@ -57,6 +57,10 @@ a{color:var(--link)}
 .panel th:first-child,.panel td:first-child{text-align:left;white-space:normal}.panel th{font-weight:600;font-size:12px;color:var(--mute);border-bottom-color:var(--ink)}
 .panel td small{display:block;color:var(--mute);font-size:12px}
 .gps{position:absolute;width:16px;height:16px;transform:translate(-8px,-8px);border-radius:50%;background:#2c7be5;border:3px solid #fff;box-shadow:0 0 0 6px rgba(44,123,229,.25),0 1px 3px rgba(0,0,0,.4)}
+.sk-line,.sk-block{display:block;border-radius:3px;background:linear-gradient(90deg,var(--rule) 0%,var(--soft) 50%,var(--rule) 100%);background-size:200% 100%;animation:sk 1.2s linear infinite}
+.sk-line{height:.9em;margin:.35em 0}.sk-block{width:4.5rem;height:2.2rem}
+.sk-row{display:grid;grid-template-columns:clamp(5.2rem,12vw,8.5rem) 1fr;gap:16px;align-items:center;padding:14px 0;border-bottom:1px solid var(--rule)}
+@keyframes sk{to{background-position:-200% 0}}
 .alts{list-style:none;margin:8px 0 0;padding:0;border-top:1px solid var(--rule)}
 .alts button{all:unset;box-sizing:border-box;display:grid;grid-template-columns:clamp(5.2rem,12vw,8.5rem) 1fr auto;gap:4px 16px;align-items:baseline;width:100%;padding:14px 0;border-bottom:1px solid var(--rule);cursor:pointer;min-height:44px}
 .alts button:hover .pl,.alts button:focus-visible .pl{text-decoration:underline;text-underline-offset:4px}
@@ -68,11 +72,15 @@ a{color:var(--link)}
 @media(max-width:600px){.alts button{grid-template-columns:4.6em 1fr}.alts .go{display:none}}
 </style>
 <section class="w ask" aria-labelledby="q">
-  <h1 id="q">I'm in <select id="home" aria-label="Your location"></select></h1>
-  <p id="here" class="num"></p>
+  <h1 id="q">I'm in <select id="home" aria-label="Your location"><option>Tenerife</option></select></h1>
+  <p id="here" class="num"><span class="sk-line" style="width:88%"></span><span class="sk-line" style="width:55%"></span></p>
   <button id="near" type="button">Use my location</button>
   <p id="nearnote" class="num" aria-live="polite"></p>
-  <ol class="alts" id="alts" aria-label="Better places right now"></ol>
+  <ol class="alts" id="alts" aria-label="Better places right now" aria-busy="true">
+    <li class="sk-row"><span class="sk-block"></span><span><span class="sk-line" style="width:60%"></span><span class="sk-line" style="width:40%"></span></span></li>
+    <li class="sk-row"><span class="sk-block"></span><span><span class="sk-line" style="width:50%"></span><span class="sk-line" style="width:35%"></span></span></li>
+    <li class="sk-row"><span class="sk-block"></span><span><span class="sk-line" style="width:55%"></span><span class="sk-line" style="width:45%"></span></span></li>
+  </ol>
 </section>
 
 <style>
@@ -194,9 +202,43 @@ td small{color:var(--mute);display:block;font-size:12px}
 footer{margin-top:40px;padding-block:22px 40px;border-top:1px solid var(--ink);color:var(--mute);font-size:14px}
 footer p{max-width:76ch;margin:0 0 8px}
 </style>
+<style>
+.about{max-width:76ch}
+.about h3{font-size:18px;font-weight:700;margin:22px 0 4px;font-variation-settings:"wdth" 105}
+.about p,.about li{color:var(--ink);margin:0 0 8px}
+.about ul{padding-left:20px;margin:0 0 8px}
+.about .note{color:var(--mute)}
+</style>
+<section class="w sec about" id="about" aria-labelledby="ab">
+  <h2 id="ab">About the data</h2>
+  <p class="note">Everything on the map is a measured reading, except pins, which are estimates and are labelled as such.</p>
+
+  <h3>Where the readings come from</h3>
+  <ul>
+    <li><b>Cabildo de Tenerife (AgroCabildo):</b> about 68 stations run by the island council, mostly on farmland from the coast to 2,000 m+. They report every 10 minutes: temperature, humidity, wind, rain and sunshine (solar radiation).</li>
+    <li><b>Tenerife Norte and Tenerife Sur airports:</b> official aviation weather reports, usually every 30 minutes, including cloud cover and cloud height seen by the observer. These are the square dots.</li>
+  </ul>
+  <p>The site collects new readings every 15 minutes. The time at the top shows when, and turns red if it's more than 45 minutes old. A hollow dot means that station hasn't reported for over 2 hours. If a sensor is missing, such as wind or sunshine, that reading shows as "–" and is left out of rankings.</p>
+
+  <h3>How the weather symbols work</h3>
+  <p>No station has a camera, so the symbols are worked out from what each station measures. <b>Sun or cloud</b> compares the sunlight measured with what a clear sky would give at that place and time of day. <b>Rain</b> means rain was recorded in the last hour. <b>In the cloud (fog)</b> means humidity close to 100% with little light, typical of the north-facing slopes under the trade-wind cloud. Airports use the cloud and weather reported by the observer.</p>
+
+  <h3>How pin estimates work</h3>
+  <p>Tap anywhere, or use your location, and the site looks up the ground height there. It then measures how quickly temperature is falling with height across the nearby stations right now, adjusts each nearby station's reading to the pin's height, and blends them. Closer stations, stations at a similar height and stations on the same side of the island count most. The ± figure grows when stations are far away or disagree.</p>
+  <p>Estimates are least reliable far from any station, in deep ravines, on the high summit plateau, and when cloud sits on the slopes and the usual cooling with height flips (a temperature inversion).</p>
+
+  <h3>Limits</h3>
+  <ul>
+    <li>Readings are automatic and not checked by a person. A sensor can drift or fail.</li>
+    <li>"Warmest", "sunniest" and "calmest" only consider live stations below 1,500 m.</li>
+    <li>This is a guide to current conditions, not a forecast or a safety service. For warnings, check AEMET.</li>
+  </ul>
+</section>
+
 <aside class="panel" id="panel" role="dialog" aria-modal="false" aria-labelledby="pn" aria-hidden="true"></aside>
 
 <footer class="w">
+  <p><a href="#about">About the data and how estimates work</a></p>
   <p>Measured readings, not forecasts: the Cabildo de Tenerife's AgroCabildo network reports every 10 minutes<span id="aem"></span>, and this page checks for new data every 15 minutes. Hollow markers haven't reported for over two hours. Sunshine is solar radiation in W/m²: about 800 or more is full midday sun, and under 200 in daylight means cloud or shade.</p>
   <p>Data: <a href="https://datos.tenerife.es/">Cabildo de Tenerife</a> (CC BY 4.0)<span id="aemc"></span>. Base maps: Esri (topographic and satellite) and OpenStreetMap. Ground heights for pins: Open-Meteo elevation data, based on Copernicus DEM. Place names: <a href="https://nominatim.openstreetmap.org/">Nominatim</a>, © OpenStreetMap contributors. Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors.</p>
 </footer>
@@ -268,10 +310,11 @@ async function load(){
     if(!(homeId==="gps"&&gpsHome)&&!S.some(s=>s.id===homeId)){const pc={lat:28.414,lon:-16.548};homeId=S.reduce((a,b)=>dist(b,pc)<dist(a,pc)?b:a).id}
     $("#home").innerHTML=[...S].sort((a,b)=>a.name.localeCompare(b.name)).map(s=>`<option value="${esc(s.id)}">${esc(s.name)}</option>`).join("");
     if(gpsHome){refreshGps();$("#home").insertAdjacentHTML("afterbegin",`<option value="gps">${esc(gpsHome.place||"My location")}</option>`)}
-    $("#home").value=homeId;sizeSelect();render();
+    $("#home").value=homeId;sizeSelect();$("#alts").removeAttribute("aria-busy");render();
   }catch(e){
-    $("#stamp").textContent="No data yet";$("#stamp").classList.add("old");
-    $("#here").textContent="Station data appears here after the first update run.";
+    if(!S.length){$("#stamp").textContent="No data";$("#stamp").classList.add("old")}
+    $("#here").textContent=S.length?"Couldn't refresh the readings just now. Showing the last ones loaded.":"Couldn't load the station readings. Check your connection and reload the page.";
+    if(!S.length){$("#alts").innerHTML="";$("#alts").removeAttribute("aria-busy")}
   }
 }
 function sizeSelect(){const s=$("#home"),m=document.createElement("span");m.style.cssText="position:absolute;visibility:hidden;white-space:nowrap;font:inherit";m.textContent=s.options[s.selectedIndex]?.text||"";s.parentNode.appendChild(m);s.style.width=(m.offsetWidth+parseFloat(getComputedStyle(s).fontSize)*1.3)+"px";m.remove()}
