@@ -27,4 +27,7 @@ python -m http.server 8000   # open http://localhost:8000
 
 ## Data
 
+Airport reports (Tenerife Norte GCXO, Tenerife Sur GCTS) come from aviationweather.gov and need no key. The AEMET key is stored as the `AEMET_API_KEY` repository secret.
+
+
 Station data © Cabildo de Tenerife (datos.tenerife.es, CC BY 4.0). AEMET data © AEMET. Map tiles © OpenStreetMap contributors, © CARTO.
