@@ -74,8 +74,14 @@ a{color:var(--link)}
 .tabs button{all:unset;flex:none;cursor:pointer;padding:12px 0 10px;font-weight:600;color:var(--mute);border-bottom:3px solid transparent;margin-bottom:-1px;min-height:22px}
 .tabs button[aria-selected=true]{color:var(--ink);border-color:var(--ink)}
 .tabs button:focus-visible{outline:2px solid var(--link)}
-.mapwrap{position:relative;height:min(64vh,620px);min-height:380px;background:#aad3df}
-#map{position:absolute;inset:0;background:#aad3df}
+.mapwrap{position:relative;height:min(64vh,620px);min-height:380px;background:#b9d3e6}
+.bases{position:absolute;z-index:500;right:10px;top:10px;display:flex;background:#fff;border:1.5px solid #141210;border-radius:3px;overflow:hidden;box-shadow:0 1px 4px rgba(0,0,0,.25)}
+.bases button{all:unset;cursor:pointer;font:600 13px Archivo,sans-serif;color:#141210;padding:0 11px;min-height:34px;display:flex;align-items:center}
+.bases button+button{border-left:1px solid #d6d2ca}
+.bases button[aria-pressed=true]{background:#141210;color:#fff}
+.bases button:focus-visible{outline:2px solid var(--link);outline-offset:-3px}
+.mapwrap[data-base=sat] .st b{color:#fff;text-shadow:0 0 3px #000,0 0 3px #000,0 0 2px #000}
+#map{position:absolute;inset:0;background:#b9d3e6}
 .key{display:flex;flex-wrap:wrap;align-items:center;gap:6px 0;padding-block:10px 4px;font-size:13px;color:var(--mute)}
 .key .sw{display:flex}
 .key .sw span{width:34px;height:12px;display:block}
@@ -131,7 +137,9 @@ a{color:var(--link)}
     <button role="tab" data-m="h" aria-selected="false">Humidity</button>
     <button role="tab" data-m="rain" aria-selected="false">Rain today</button>
   </div></div>
-  <div class="mapwrap"><div id="map"></div></div>
+  <div class="mapwrap"><div id="map"></div>
+    <div class="bases" role="group" aria-label="Map style"><button data-b="map" aria-pressed="true">Map</button><button data-b="sat" aria-pressed="false">Satellite</button><button data-b="osm" aria-pressed="false">Streets</button></div>
+  </div>
   <div class="w key num" id="key"></div>
 </section>
 
@@ -184,7 +192,7 @@ footer p{max-width:76ch;margin:0 0 8px}
 
 <footer class="w">
   <p>Measured readings, not forecasts: the Cabildo de Tenerife's AgroCabildo network reports every 10 minutes<span id="aem"></span>, and this page checks for new data every 15 minutes. Hollow markers haven't reported for over two hours. Sunshine is solar radiation in W/m²: about 800 or more is full midday sun, and under 200 in daylight means cloud or shade.</p>
-  <p>Data: <a href="https://datos.tenerife.es/">Cabildo de Tenerife</a> (CC BY 4.0)<span id="aemc"></span>. Relief: Esri. Your ground height when you use your location: Open-Meteo elevation data, based on Copernicus DEM. Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors, © <a href="https://carto.com/attributions">CARTO</a>.</p>
+  <p>Data: <a href="https://datos.tenerife.es/">Cabildo de Tenerife</a> (CC BY 4.0)<span id="aemc"></span>. Base maps: Esri (topographic and satellite) and OpenStreetMap. Your ground height when you use your location: Open-Meteo elevation data, based on Copernicus DEM. Map data © <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors.</p>
 </footer>
 
 <script src="vendor/leaflet.js"></script>
@@ -216,16 +224,23 @@ let mode="t",S=[],markers=[],sortKey="t",sortDir=-1,homeId=store.get("mct-home")
 
 if(typeof L==="undefined"){ // keep the rest of the page working without the map
   $("#map").innerHTML='<div class="mapmsg">The map couldn\'t load. Check your connection and reload.</div>';
-  const M={setView:()=>M,fitBounds:()=>M,createPane:()=>({style:{}}),getPane:()=>({style:{}}),invalidateSize(){}};
-  window.L={map:()=>M,tileLayer:()=>({addTo(){}}),divIcon:o=>o,marker:()=>{const m={addTo:()=>m,on(){},remove(){},getLatLng(){}};return m}};
+  const M={setView:()=>M,fitBounds:()=>M,removeLayer(){},invalidateSize(){}};
+  window.L={map:()=>M,control:{},tileLayer:()=>({addTo(){}}),divIcon:o=>o,marker:()=>{const m={addTo:()=>m,on(){},remove(){},getLatLng(){}};return m}};
 }
-const map=L.map("map",{zoomControl:true,scrollWheelZoom:false,attributionControl:true});
-// base: sea, coast, roads; relief shading multiplied over it; place names on top
-L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager_nolabels/{z}/{x}/{y}{r}.png",{maxZoom:16,subdomains:"abcd",attribution:"© OpenStreetMap © CARTO"}).addTo(map);
-map.createPane("relief");map.getPane("relief").style.cssText="z-index:250;mix-blend-mode:multiply;opacity:.55;pointer-events:none";
-L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Elevation/World_Hillshade/MapServer/tile/{z}/{y}/{x}",{pane:"relief",maxZoom:16,maxNativeZoom:15,attribution:"Relief © Esri"}).addTo(map);
-map.createPane("labels");map.getPane("labels").style.cssText="z-index:450;pointer-events:none";
-L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager_only_labels/{z}/{x}/{y}{r}.png",{pane:"labels",maxZoom:16,subdomains:"abcd",opacity:.85}).addTo(map);
+const map=L.map("map",{zoomControl:false,scrollWheelZoom:false,attributionControl:true});
+L.control.zoom?.({position:"bottomright"}).addTo(map);
+// base maps that need no API key
+const ESRI="https://server.arcgisonline.com/ArcGIS/rest/services/";
+const BASES={
+  map:{label:"Map",layers:[L.tileLayer(ESRI+"World_Topo_Map/MapServer/tile/{z}/{y}/{x}",{maxZoom:18,attribution:"Map © Esri, HERE, Garmin, © OpenStreetMap contributors"})]},
+  sat:{label:"Satellite",layers:[L.tileLayer(ESRI+"World_Imagery/MapServer/tile/{z}/{y}/{x}",{maxZoom:18,attribution:"Imagery © Esri, Maxar, Earthstar Geographics"}),
+        L.tileLayer(ESRI+"Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}",{maxZoom:18})]},
+  osm:{label:"Streets",layers:[L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{maxZoom:19,attribution:"© OpenStreetMap contributors"})]}
+};
+let base=store.get("mct-base");if(!BASES[base])base="map";
+function setBase(k){Object.values(BASES).forEach(b=>b.layers.forEach(l=>map.removeLayer(l)));BASES[k].layers.forEach(l=>l.addTo(map));base=k;store.set("mct-base",k);
+  document.querySelectorAll(".bases button").forEach(x=>x.setAttribute("aria-pressed",x.dataset.b===k));$(".mapwrap").dataset.base=k}
+setBase(base);
 setTimeout(()=>map.invalidateSize(),300);addEventListener("resize",()=>map.invalidateSize());
 map.fitBounds([[28.0,-16.92],[28.59,-16.12]]);
 
@@ -390,6 +405,7 @@ function table(){
 function render(){answer();drawMap();section();table();if(openId&&S.some(x=>x.id===openId)&&$("#panel").classList.contains("open")){$("#panel").innerHTML=panelHtml(S.find(x=>x.id===openId));bindPanel(openId)}}
 function focusOn(id){const mk=markers.find(m=>m.sid===id);if(!mk)return;map.setView(mk.getLatLng(),12);openPanel(id)}
 
+document.querySelectorAll(".bases button").forEach(b=>b.addEventListener("click",()=>setBase(b.dataset.b)));
 document.querySelectorAll(".tabs button").forEach(b=>b.addEventListener("click",()=>{mode=b.dataset.m;document.querySelectorAll(".tabs button").forEach(x=>x.setAttribute("aria-selected",x===b));drawMap()}));
 $("#home").addEventListener("change",e=>{$("#nearnote").innerHTML="";homeId=e.target.value;store.set("mct-home",homeId);sizeSelect();render()});
 $("#alts").addEventListener("click",e=>{const b=e.target.closest("[data-id]");if(b)focusOn(b.dataset.id)});

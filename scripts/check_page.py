@@ -32,8 +32,11 @@ with sync_playwright() as p:
         for f in failed[:15]:
             print("  failed ", f)
         import base64
-        shot = pg.locator(".mapwrap").screenshot(type="jpeg", quality=55)
-        print(f"SHOT-{name}:" + base64.b64encode(shot).decode())
+        for k in (("map", "sat", "osm") if name == "phone" else ("map",)):
+            pg.click(f'.bases button[data-b="{k}"]')
+            pg.wait_for_timeout(3500)
+            shot = pg.locator(".mapwrap").screenshot(type="jpeg", quality=50)
+            print(f"SHOT-{name}-{k}:" + base64.b64encode(shot).decode())
         srcs = pg.evaluate("[...new Set([...document.querySelectorAll('.leaflet-tile')].map(i=>i.src.split('/').slice(0,5).join('/')))]")
         print("  tile sources:", srcs)
     b.close()
