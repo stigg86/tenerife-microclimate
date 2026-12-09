@@ -31,6 +31,7 @@ with sync_playwright() as p:
             pg.evaluate("window.__mct.dropPin(28.052, -16.716)")  # Los Cristianos
             pg.wait_for_timeout(9000)
             print("  pin panel:", [x for x in pg.inner_text("#panel").split("\n") if x.strip()][:5])
+            print("  pin forecast:", pg.inner_text("#fc").split("\n")[:3] if pg.locator("#fc").count() else "none")
             pg.evaluate("document.getElementById('px')?.click()")
             pg.fill("#town", "masca")
             pg.wait_for_timeout(1500)
