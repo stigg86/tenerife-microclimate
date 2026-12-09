@@ -264,8 +264,10 @@ async function load(){
     const ap=S.some(s=>s.src==="Airport");
     $("#aem").textContent=(ap?", plus the half-hourly reports from Tenerife Norte and Tenerife Sur airports":"")+(ae?" and AEMET's official stations":"");
     $("#aemc").textContent=(ap?", airport reports via aviationweather.gov":"")+(ae?", AEMET":"");
-    if(!S.some(s=>s.id===homeId)){const pc={lat:28.414,lon:-16.548};homeId=S.reduce((a,b)=>dist(b,pc)<dist(a,pc)?b:a).id}
+    if(homeId==="gps"&&!gpsHome){try{const g=JSON.parse(store.get("mct-gps")||"null");if(g&&typeof g.lat==="number"&&typeof g.lon==="number")gpsHome=makeGpsHome(g)}catch(e){}}
+    if(!(homeId==="gps"&&gpsHome)&&!S.some(s=>s.id===homeId)){const pc={lat:28.414,lon:-16.548};homeId=S.reduce((a,b)=>dist(b,pc)<dist(a,pc)?b:a).id}
     $("#home").innerHTML=[...S].sort((a,b)=>a.name.localeCompare(b.name)).map(s=>`<option value="${esc(s.id)}">${esc(s.name)}</option>`).join("");
+    if(gpsHome){refreshGps();$("#home").insertAdjacentHTML("afterbegin",'<option value="gps">My location</option>')}
     $("#home").value=homeId;sizeSelect();render();
   }catch(e){
     $("#stamp").textContent="No data yet";$("#stamp").classList.add("old");
@@ -274,7 +276,8 @@ async function load(){
 }
 function sizeSelect(){const s=$("#home"),m=document.createElement("span");m.style.cssText="position:absolute;visibility:hidden;white-space:nowrap;font:inherit";m.textContent=s.options[s.selectedIndex]?.text||"";s.parentNode.appendChild(m);s.style.width=(m.offsetWidth+parseFloat(getComputedStyle(s).fontSize)*1.3)+"px";m.remove()}
 const live=()=>S.filter(s=>!s.old);
-const me=()=>S.find(s=>s.id===homeId);
+let gpsHome=null; // estimated reading at the user's GPS position
+const me=()=>homeId==="gps"&&gpsHome?gpsHome:S.find(s=>s.id===homeId);
 
 function sky(s){return s.sky&&s.sky!=="night"?SKY[s.sky].toLowerCase():""}
 
@@ -285,6 +288,9 @@ function answer(){
   if(m.w!=null)bits.push(m.w<2?"calm":`wind ${compass(m.wd)} ${Math.round(m.w)} km/h`);
   if(m.h!=null)bits.push(`${m.h}% humidity`);
   if((m.rain??0)>=0.2)bits.push(`${m.rain} mm rain today`);
+  if(m.id==="gps"){
+    $("#here").innerHTML=`Here now, estimated: <b>${m.t.toFixed(1)}°</b> ±${m.unc.toFixed(1)}${sky(m)?`, ${sky(m)}`:""}${m.alt!=null?`, ${m.alt} m up`:""}. Main station used: ${esc(m.nearest.name)}${m.w!=null?`, wind there ${m.w<2?"calm":compass(m.wd)+" "+Math.round(m.w)+" km/h"}`:""}.`;
+  }else
   $("#here").innerHTML=`Here now: ${bits.join(", ")}. <span>Reading at ${hm(m.time)}${m.alt!=null?`, ${m.alt} m up`:""}.</span>`;
   const O=live().filter(s=>s.id!==m.id&&(s.alt??0)<1500);
   const pick=(f)=>O.reduce((a,b)=>a==null||f(b)>f(a)?b:a,null);
@@ -414,7 +420,7 @@ function focusOn(id){const mk=markers.find(m=>m.sid===id);if(!mk)return;map.setV
 
 document.querySelectorAll(".bases button").forEach(b=>b.addEventListener("click",()=>setBase(b.dataset.b)));
 document.querySelectorAll(".tabs button").forEach(b=>b.addEventListener("click",()=>{mode=b.dataset.m;document.querySelectorAll(".tabs button").forEach(x=>x.setAttribute("aria-selected",x===b));drawMap()}));
-$("#home").addEventListener("change",e=>{$("#nearnote").innerHTML="";homeId=e.target.value;store.set("mct-home",homeId);sizeSelect();render()});
+$("#home").addEventListener("change",e=>{$("#nearnote").innerHTML="";homeId=e.target.value;if(homeId==="gps"&&!gpsHome){homeId=S[0].id}store.set("mct-home",homeId);sizeSelect();render()});
 $("#alts").addEventListener("click",e=>{const b=e.target.closest("[data-id]");if(b)focusOn(b.dataset.id)});
 $("#rows").addEventListener("click",e=>{const t=e.target.closest("tr[data-id]");if(t)focusOn(t.dataset.id)});
 $("#q2").addEventListener("input",e=>{filter=e.target.value.trim();table()});
@@ -434,8 +440,8 @@ function pickFor(here){
 }
 function showMatch(here,list){
   const [best,...rest]=list,f=c=>`${c.d.toFixed(1)} km away, ${c.s.alt??"?"} m up`;
-  $("#nearnote").innerHTML=`Matched to <b>${esc(best.s.name)}</b>: ${f(best)}${here.alt!=null?` (you're at about ${Math.round(here.alt)} m)`:""}.`+
-    (rest.length?` <span>Other close stations:</span> ${rest.slice(0,3).map(c=>`<button data-id="${esc(c.s.id)}">${esc(c.s.name)} · ${c.d.toFixed(1)} km, ${c.s.alt??"?"} m</button>`).join("")}`:"");
+  $("#nearnote").innerHTML=`Using an estimate for your exact spot${here.alt!=null?` (about ${Math.round(here.alt)} m up)`:""}. Best-matching station: <b>${esc(best.s.name)}</b>, ${f(best)}.`+
+    (list.length?` <span>Or use a station:</span> ${list.slice(0,4).map(c=>`<button data-id="${esc(c.s.id)}">${esc(c.s.name)} · ${c.d.toFixed(1)} km, ${c.s.alt??"?"} m</button>`).join("")}`:"");
 }
 $("#near").addEventListener("click",()=>{
   const b=$("#near");if(!navigator.geolocation||!S.length){b.textContent="Location isn't available here";return}
@@ -445,10 +451,14 @@ $("#near").addEventListener("click",()=>{
     b.textContent="Checking your height…";
     here.alt=await groundHeight(here.lat,here.lon);
     const list=pickFor(here);if(!list.length){b.textContent="Use my location";return}
-    homeId=list[0].s.id;$("#home").value=homeId;store.set("mct-home",homeId);sizeSelect();
-    if(youMarker)youMarker.remove();
-    youMarker=L.marker([here.lat,here.lon],{icon:L.divIcon({html:'<span class="gps" title="You"></span>',className:"",iconSize:[0,0]}),zIndexOffset:2000,interactive:false}).addTo(map);
+    gpsHome=makeGpsHome(here);homeId="gps";store.set("mct-home","gps");store.set("mct-gps",JSON.stringify({lat:here.lat,lon:here.lon,alt:here.alt}));
+    if(!$('#home option[value="gps"]'))$("#home").insertAdjacentHTML("afterbegin",'<option value="gps">My location</option>');
+    $("#home").value="gps";sizeSelect();
+    if(youMarker){youMarker.remove();youMarker=null}
     b.textContent="Use my location";render();showMatch(here,list);
+    map.setView([here.lat,here.lon],12);
+    await dropPin(here.lat,here.lon,true,here.alt);
+    $(".mapwrap").scrollIntoView({behavior:"smooth",block:"start"});
   },()=>{b.textContent="Location blocked. Pick from the list instead."},{timeout:10000,enableHighAccuracy:true});
 });
 // ---- drop a pin: estimate temperature anywhere from nearby stations + ground height
@@ -485,27 +495,35 @@ function estimate(p){
 }
 let pin=null,pinMarker=null;
 function pinPanelHtml(){
-  const p=pin,e=p.e,m=me(),d=m?e.est-m.t:null;
+  const p=pin,e=p.e,m=me(),d=m&&!p.you?e.est-m.t:null;
   const rows=e.parts.slice(0,5).map(c=>`<tr><td>${esc(c.s.name)}<small>${c.d.toFixed(1)} km · ${c.s.alt} m</small></td><td>${c.s.t.toFixed(1)}°</td><td>${c.tadj.toFixed(1)}°</td><td>${Math.round(c.share*100)}%</td></tr>`).join("");
-  return`<div class="ph"><div><h2 id="pn">Your pin</h2><div class="z">${p.alt!=null?`Ground height about ${Math.round(p.alt)} m`:"Ground height unknown"} · ${p.lat.toFixed(3)}, ${p.lon.toFixed(3)}</div></div><button class="x" id="px" aria-label="Close">×</button></div>
+  return`<div class="ph"><div><h2 id="pn">${p.you?"You are here":"Your pin"}</h2><div class="z">${p.alt!=null?`Ground height about ${Math.round(p.alt)} m`:"Ground height unknown"} · ${p.lat.toFixed(3)}, ${p.lon.toFixed(3)}</div></div><button class="x" id="px" aria-label="Close">×</button></div>
   <div class="hero"><svg viewBox="0 0 32 32" aria-hidden="true">${ICON[e.sky]||ICON.none}</svg><div class="tt num">${e.est.toFixed(1)}°</div><div class="sk">Estimated, ±${e.unc.toFixed(1)}°<small>${e.sky?`Nearby stations: ${SKY[e.sky].toLowerCase()}`:""}</small></div></div>
   ${d!=null?`<p class="vs num ${d>=0?"warm":"cool"}">${d>=0?"+":"−"}${Math.abs(d).toFixed(1)}° compared with ${esc(m.name)}</p>`:""}
   <div class="blk"><h3>How it's worked out</h3><p style="margin:0 0 8px;font-size:15px">Each nearby station's reading is adjusted to this height using how fast it's cooling with height right now (<b class="num">${(-e.b*100).toFixed(2)}° per 100 m</b>), then blended: closer stations, similar heights and the same side of the island count most.</p>
   <table class="num" style="font-size:14px"><thead><tr><th>Station</th><th>Reads</th><th>At pin height</th><th>Weight</th></tr></thead><tbody>${rows}</tbody></table></div>
   <div class="blk" style="color:var(--mute);font-size:14px">This is an estimate, not a measurement. It's least reliable far from stations, in deep valleys, and when cloud sits on the slopes.</div>`;
 }
-async function dropPin(lat,lon){
-  pin={lat,lon,alt:null,e:null};
+async function dropPin(lat,lon,you=false,knownAlt){
+  pin={lat,lon,alt:null,e:null,you};
   if(pinMarker)pinMarker.remove();
   pinMarker=L.marker([lat,lon],{icon:L.divIcon({html:'<span class="pin"></span>',className:"",iconSize:[0,0]}),zIndexOffset:3000,interactive:false}).addTo(map);
   const P=$("#panel");if(!openId)lastFocus=document.activeElement;openId="pin";
-  P.innerHTML=`<div class="ph"><div><h2 id="pn">Your pin</h2><div class="z">Checking ground height…</div></div><button class="x" id="px" aria-label="Close">×</button></div>`;
+  P.innerHTML=`<div class="ph"><div><h2 id="pn">${you?"You are here":"Your pin"}</h2><div class="z">Checking ground height…</div></div><button class="x" id="px" aria-label="Close">×</button></div>`;
   $("#px").onclick=closePanel;P.classList.add("open");P.setAttribute("aria-hidden","false");P.scrollTop=0;drawMap();
-  const here={lat,lon};pin.alt=await groundHeight(lat,lon);
+  const here={lat,lon};pin.alt=knownAlt!==undefined?knownAlt:await groundHeight(lat,lon);
   if(!pin||pin.lat!==lat||pin.lon!==lon)return;
   pin.e=estimate({...here,alt:pin.alt});
   P.innerHTML=pinPanelHtml();$("#px").onclick=closePanel;
+  return pin;
 }
+function makeGpsHome(g){ // a virtual station at the user's position, from the estimate
+  const e=estimate(g),near=e.parts[0].s;
+  return{id:"gps",src:"Estimate",code:"",name:"My location",muni:"",lat:g.lat,lon:g.lon,alt:g.alt!=null?Math.round(g.alt):null,
+    zone:"estimated from nearby stations",time:near.time,t:Math.round(e.est*10)/10,unc:e.unc,sky:e.sky,
+    h:near.h,w:near.w,wd:near.wd,rad:null,rain:null,rain1h:null,clear:null,tmin:null,tmax:null,spark:[],nearest:near,est:e,g};
+}
+function refreshGps(){if(gpsHome)gpsHome=makeGpsHome(gpsHome.g)}
 map.on?.("click",e=>{if(S.length)dropPin(e.latlng.lat,e.latlng.lng)});
 $("#nearnote").addEventListener("click",e=>{const t=e.target.closest("button[data-id]");if(!t)return;homeId=t.dataset.id;$("#home").value=homeId;store.set("mct-home",homeId);sizeSelect();render();$("#nearnote").innerHTML=`Switched to <b>${esc(S.find(x=>x.id===homeId).name)}</b>.`});
 document.fonts?.ready.then(sizeSelect);addEventListener("resize",sizeSelect);
