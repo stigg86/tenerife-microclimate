@@ -173,6 +173,13 @@ h2{margin:0 0 4px;font-size:clamp(22px,3vw,30px);font-weight:800;font-variation-
 .fig svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
 .fig text{font:12px Archivo,sans-serif;fill:var(--mute)}
 .fig text.ax{font-weight:600;fill:var(--ink)}
+.fig svg{cursor:pointer;touch-action:manipulation}
+.tip{position:absolute;z-index:3;background:var(--ink);color:var(--bg);border-radius:4px;padding:8px 11px;font-size:14px;line-height:1.35;width:max-content;max-width:min(240px,80%);box-shadow:0 3px 12px rgba(0,0,0,.3);transform:translate(-50%,calc(-100% - 12px))}
+.tip.below{transform:translate(-50%,14px)}
+.tip b{display:block;font-size:15px}
+.tip .tt2{font-size:20px;font-weight:800;font-variation-settings:"wdth" 90}
+.tip button{all:unset;cursor:pointer;display:block;margin-top:4px;font-weight:600;text-decoration:underline;text-underline-offset:3px;min-height:28px}
+.tip button:focus-visible{outline:2px solid var(--you)}
 .fig .lb{fill:var(--ink);font-weight:600}
 .lg{display:flex;gap:18px;font-size:13px;color:var(--mute);margin-top:8px}
 .lg i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:-1px}
@@ -181,7 +188,8 @@ h2{margin:0 0 4px;font-size:clamp(22px,3vw,30px);font-weight:800;font-variation-
   <h2 id="sx" data-t="secTitle">The island by height</h2>
   <p class="sub" id="sxsub" data-lang="en">Every station plotted by its height in metres and its temperature. Normally it gets cooler as you climb. When the trade-wind cloud sits over the north, the mid-slopes can be colder than the summit.</p>
   <p class="sub" data-lang="es">Cada estación según su altitud en metros y su temperatura. Lo normal es que refresque al subir. Cuando el mar de nubes se sitúa sobre el norte, las medianías pueden estar más frías que la cumbre.</p>
-  <div class="fig"><svg id="sec" role="img" aria-label="Station altitude against temperature"></svg></div>
+  <div class="fig"><svg id="sec" role="img" aria-label="Station altitude against temperature"></svg><div class="tip" id="tip" hidden></div></div>
+  <p class="hint" data-t="chartHint" style="margin:6px 0 0">Tap a dot to see the station.</p>
   <div class="lg"><span><i style="background:#2c62b0"></i><span data-t="lg_n">North, Anaga, Teno</span></span><span><i style="background:#d9661f"></i><span data-t="lg_s">South, west</span></span><span><i style="background:#8a857c"></i><span data-t="lg_e">East, high mountain</span></span></div>
 </section>
 
@@ -299,7 +307,7 @@ en:{
  tab_t:"Temperature",tab_rad:"Sunshine",tab_w:"Wind",tab_h:"Humidity",tab_rain:"Rain today",
  base_map:"Map",base_sat:"Satellite",base_osm:"Streets",
  secTitle:"The island by height",yAxis:"Height above sea level (metres)",xAxis:"Temperature (°C)",
- lg_n:"North, Anaga, Teno",lg_s:"South, west",lg_e:"East, high mountain",
+ details:"Details →",chartHint:"Tap a dot to see the station.",lg_n:"North, Anaga, Teno",lg_s:"South, west",lg_e:"East, high mountain",
  allTitle:"Every station",find:"Find a place",th_name:"Station",th_t:"Temp",th_d:"vs you",th_rad:"Sun",th_w:"Wind",th_h:"Humidity",th_alt:"Height",
  stamp:(n,t,age)=>`${n} stations · updated ${t}${age?` (${age} ago)`:""}`,
  errRefresh:"Couldn't refresh the readings just now. Showing the last ones loaded.",errLoad:"Couldn't load the station readings. Check your connection and reload the page.",
@@ -335,7 +343,7 @@ es:{
  tab_t:"Temperatura",tab_rad:"Sol",tab_w:"Viento",tab_h:"Humedad",tab_rain:"Lluvia hoy",
  base_map:"Mapa",base_sat:"Satélite",base_osm:"Calles",
  secTitle:"La isla por altitud",yAxis:"Altitud sobre el nivel del mar (metros)",xAxis:"Temperatura (°C)",
- lg_n:"Norte, Anaga, Teno",lg_s:"Sur, oeste",lg_e:"Este, alta montaña",
+ details:"Ver detalles →",chartHint:"Toca un punto para ver la estación.",lg_n:"Norte, Anaga, Teno",lg_s:"Sur, oeste",lg_e:"Este, alta montaña",
  allTitle:"Todas las estaciones",find:"Buscar un lugar",th_name:"Estación",th_t:"Temp.",th_d:"Dif.",th_rad:"Sol",th_w:"Viento",th_h:"Humedad",th_alt:"Altitud",
  stamp:(n,t,age)=>`${n} estaciones · actualizado ${t}${age?` (hace ${age})`:""}`,
  errRefresh:"No se pudieron actualizar los datos ahora mismo. Se muestran los últimos cargados.",errLoad:"No se pudieron cargar los datos de las estaciones. Comprueba tu conexión y recarga la página.",
@@ -570,12 +578,33 @@ function section(){
   const m=me(),L=live();
   g+=L.map(s=>`<circle cx="${x(s.t).toFixed(1)}" cy="${y(s.alt).toFixed(1)}" r="${s.id===homeId?7:4.5}" fill="${sideCol(s.zone)}" fill-opacity=".85" ${s.id===homeId?'stroke="#ffc400" stroke-width="3"':'stroke="var(--bg)" stroke-width="1"'}><title>${esc(s.name)} ${F(s.t)}° · ${s.alt} m</title></circle>`).join("");
   if(m&&m.id==="gps"&&m.alt!=null)g+=`<circle cx="${x(m.t).toFixed(1)}" cy="${y(m.alt).toFixed(1)}" r="7" fill="#c8302a" stroke="#ffc400" stroke-width="3"/>`;
+  secPts=L.filter(s=>s.alt!=null).map(s=>({s,x:x(s.t),y:y(s.alt)}));
+  if(m&&m.id==="gps"&&m.alt!=null)secPts.push({s:m,x:x(m.t),y:y(m.alt)});
+  const sel=secPts.find(q=>q.s.id===secSel);
+  if(sel)g+=`<circle cx="${sel.x.toFixed(1)}" cy="${sel.y.toFixed(1)}" r="10" fill="none" stroke="var(--ink)" stroke-width="2.5"/>`;
   const lab=[L.reduce((a,b)=>b.t>a.t?b:a),L.reduce((a,b)=>b.t<a.t?b:a)];if(m&&!lab.includes(m))lab.push(m);
   const pos=lab.map(s=>({s,cx:x(s.t),ly:Math.min(y(s.alt)+4,H-pb-6)})).sort((a,b)=>b.ly-a.ly);
   for(let i=1;i<pos.length;i++)if(pos[i-1].ly-pos[i].ly<16)pos[i].ly=pos[i-1].ly-16;
   g+=pos.map(({s,cx,ly})=>{const right=cx<W*.6,nm=narrow&&s.name.length>20?s.name.slice(0,18)+"…":s.name;return`<text class="lb" x="${cx+(right?10:-10)}" y="${ly}" text-anchor="${right?"start":"end"}">${esc(nm)} ${F(s.t)}°</text>`}).join("");
   svg.innerHTML=g;
+  showTip();
 }
+let secPts=[],secSel=null;
+function showTip(){
+  const tip=$("#tip"),q=secPts.find(p=>p.s.id===secSel);
+  if(!q){tip.hidden=true;return}
+  const s=q.s,W=svg.clientWidth;
+  tip.innerHTML=`<b>${esc(s.name)}</b><span class="tt2 num">${F(s.t)}°</span> · ${s.alt!=null?s.alt+" m":""}${s.zone?` · ${esc(zoneT(s.zone))}`:""}${s.id!=="gps"?`<button type="button" id="tipgo">${t("details")}</button>`:""}`;
+  tip.hidden=false;
+  tip.classList.toggle("below",q.y<90);
+  tip.style.left=Math.max(110,Math.min(W-110,q.x))+"px";tip.style.top=q.y+"px";
+  const go=$("#tipgo");if(go)go.onclick=e=>{e.stopPropagation();focusOn(s.id)};
+}
+svg.addEventListener("click",e=>{
+  const r=svg.getBoundingClientRect(),px=e.clientX-r.left,py=e.clientY-r.top;
+  let best=null,bd=24;for(const q of secPts){const d=Math.hypot(q.x-px,q.y-py);if(d<bd){bd=d;best=q}}
+  secSel=best?(best.s.id===secSel?null:best.s.id):null;section();
+});
 const ro=new ResizeObserver(section);ro.observe(svg);
 
 function table(){
