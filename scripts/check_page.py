@@ -31,5 +31,9 @@ with sync_playwright() as p:
             print("  console", e)
         for f in failed[:15]:
             print("  failed ", f)
-        pg.screenshot(path=f"/tmp/{name}.png")
+        import base64
+        shot = pg.locator(".mapwrap").screenshot(type="jpeg", quality=55)
+        print(f"SHOT-{name}:" + base64.b64encode(shot).decode())
+        srcs = pg.evaluate("[...new Set([...document.querySelectorAll('.leaflet-tile')].map(i=>i.src.split('/').slice(0,5).join('/')))]")
+        print("  tile sources:", srcs)
     b.close()
