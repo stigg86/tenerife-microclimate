@@ -483,6 +483,13 @@ def aemet():
         return []
     meta = get_json("https://opendata.aemet.es/opendata/api/observacion/convencional/todas", {"api_key": key})
     if not meta or not meta.get("datos"):
+        try:  # say why, without ever printing the key
+            c = http.client.HTTPSConnection("opendata.aemet.es", timeout=40)
+            c.request("GET", "/opendata/api/observacion/convencional/todas", headers={"api_key": key, "User-Agent": UA, "Accept": "application/json"})
+            r = c.getresponse()
+            log("AEMET reply:", r.status, r.read()[:300].decode("latin-1").replace(key, "***"), f"(key length {len(key)})")
+        except Exception as e:
+            log("AEMET probe failed:", e)
         log("AEMET: no data link:", (meta or {}).get("estado"), (meta or {}).get("descripcion"))
         return []
     rows = as_list(get_json(meta["datos"]))
