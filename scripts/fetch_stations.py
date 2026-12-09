@@ -467,6 +467,8 @@ def metar():
             "gust": round(gk * 1.852) if gk else None,
             "rad": None, "rain": None, "rain1h": None, "sky": sky, "clear": None,
             "cloud": layers or COVER.get(cover, ""), "wx": wx or None, "raw": r.get("rawOb"),
+            "layers": [[c.get("cover"), round(int(c["base"]) * 0.3048)] for c in clouds if c.get("base") is not None],
+            "cover": "CAVOK" if cover == "CAVOK" else (cover or None),
             "tmin": None, "tmax": None,
             "spark": [[parse_time(x.get("reportTime")).strftime("%Y-%m-%dT%H:%MZ"), num(x.get("temp"))]
                       for x in sorted(rows, key=lambda x: x.get("reportTime") or "")
@@ -543,8 +545,15 @@ def main():
     for s in stations:
         if names[s["name"]] > 1:
             code = s["code"]
-            readable = any(ch.islower() for ch in code) and not code.lower().startswith("imetos")
-            s["name"] = nice(code) if readable else f'{s["name"]} ({code})'
+            import re
+            core = re.sub(r"(_MA|_N|TH|0\d|_\d+)$", "", code).replace("_", " ").strip()
+            if core.lower().startswith("imetos "):
+                core = core[7:]
+            wordy = ("_" in code or any(ch.islower() for ch in code)) and not core.upper().endswith("TH")
+            if wordy and len(core) >= 4 and core.replace(" ", "").isalpha():
+                s["name"] = nice(core) + (f', {s["muni"] or s["name"]}' if (s["muni"] or s["name"]).lower() != nice(core).lower() else "")
+            else:
+                s["name"] = f'{s["name"]} ({code})'
     doc = {
         "generated": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "count": len(stations),
