@@ -31,6 +31,13 @@ with sync_playwright() as p:
             pg.evaluate("window.__mct.dropPin(28.052, -16.716)")  # Los Cristianos
             pg.wait_for_timeout(9000)
             print("  pin panel:", [x for x in pg.inner_text("#panel").split("\n") if x.strip()][:5])
+            pg.evaluate("document.getElementById('px')?.click()")
+            pg.fill("#town", "masca")
+            pg.wait_for_timeout(1500)
+            print("  search 'masca':", pg.inner_text("#townlist").replace("\n", " | ")[:200])
+            pg.keyboard.press("Enter")
+            pg.wait_for_timeout(5000)
+            print("  search pick panel:", [x for x in pg.inner_text("#panel").split("\n") if x.strip()][:5])
         for e in errs[:15]:
             print("  console", e)
         for f in failed[:15]:
