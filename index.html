@@ -50,6 +50,12 @@ a{color:var(--link)}
 #nearnote{margin:0 0 6px;color:var(--mute);font-size:15px;max-width:70ch}#nearnote:empty{display:none}
 #nearnote b{color:var(--ink)}
 #nearnote button{font:inherit;font-size:14px;background:none;border:1px solid var(--rule);border-radius:3px;color:var(--ink);padding:6px 10px;margin:6px 6px 0 0;min-height:36px;cursor:pointer}
+.pin{position:absolute;width:22px;height:22px;transform:translate(-11px,-22px) rotate(-45deg);transform-origin:center;border-radius:50% 50% 50% 0;background:#c8302a;border:2.5px solid #fff;box-shadow:0 2px 5px rgba(0,0,0,.45);margin-top:-2px}
+.pin::after{content:"";position:absolute;inset:5px;border-radius:50%;background:#fff}
+.hint{font-size:14px;color:var(--mute);margin:10px 0 0}
+.panel table{width:100%;border-collapse:collapse}.panel th,.panel td{padding:6px 4px;border-bottom:1px solid var(--rule);text-align:right;white-space:nowrap}
+.panel th:first-child,.panel td:first-child{text-align:left;white-space:normal}.panel th{font-weight:600;font-size:12px;color:var(--mute);border-bottom-color:var(--ink)}
+.panel td small{display:block;color:var(--mute);font-size:12px}
 .gps{position:absolute;width:16px;height:16px;transform:translate(-8px,-8px);border-radius:50%;background:#2c7be5;border:3px solid #fff;box-shadow:0 0 0 6px rgba(44,123,229,.25),0 1px 3px rgba(0,0,0,.4)}
 .alts{list-style:none;margin:8px 0 0;padding:0;border-top:1px solid var(--rule)}
 .alts button{all:unset;box-sizing:border-box;display:grid;grid-template-columns:clamp(5.2rem,12vw,8.5rem) 1fr auto;gap:4px 16px;align-items:baseline;width:100%;padding:14px 0;border-bottom:1px solid var(--rule);cursor:pointer;min-height:44px}
@@ -130,7 +136,7 @@ a{color:var(--link)}
 .leaflet-control-attribution{font-size:11px}
 </style>
 <section aria-label="Station map">
-  <div class="w"><div class="tabs" role="tablist" aria-label="Map shows">
+  <div class="w"><p class="hint">Tap a station for its readings, or tap anywhere else on the map to drop a pin and get an estimated temperature for that spot.</p><div class="tabs" role="tablist" aria-label="Map shows">
     <button role="tab" data-m="t" aria-selected="true">Temperature</button>
     <button role="tab" data-m="rad" aria-selected="false">Sunshine</button>
     <button role="tab" data-m="w" aria-selected="false">Wind</button>
@@ -224,7 +230,7 @@ let mode="t",S=[],markers=[],sortKey="t",sortDir=-1,homeId=store.get("mct-home")
 
 if(typeof L==="undefined"){ // keep the rest of the page working without the map
   $("#map").innerHTML='<div class="mapmsg">The map couldn\'t load. Check your connection and reload.</div>';
-  const M={setView:()=>M,fitBounds:()=>M,removeLayer(){},invalidateSize(){}};
+  const M={setView:()=>M,fitBounds:()=>M,removeLayer(){},invalidateSize(){},on(){}};
   window.L={map:()=>M,control:{},tileLayer:()=>({addTo(){}}),divIcon:o=>o,marker:()=>{const m={addTo:()=>m,on(){},remove(){},getLatLng(){}};return m}};
 }
 const map=L.map("map",{zoomControl:false,scrollWheelZoom:false,attributionControl:true,zoomSnap:0.25});
@@ -367,7 +373,7 @@ function openPanel(id){
   P.innerHTML=panelHtml(s);bindPanel(id);P.classList.add("open");P.setAttribute("aria-hidden","false");P.scrollTop=0;
   drawMap();setTimeout(()=>$("#px")?.focus({preventScroll:true}),60);
 }
-function closePanel(){const P=$("#panel");P.classList.remove("open");P.setAttribute("aria-hidden","true");openId=null;drawMap();lastFocus?.focus?.({preventScroll:true})}
+function closePanel(){if(pinMarker){pinMarker.remove();pinMarker=null;pin=null}const P=$("#panel");P.classList.remove("open");P.setAttribute("aria-hidden","true");openId=null;drawMap();lastFocus?.focus?.({preventScroll:true})}
 addEventListener("keydown",e=>{if(e.key==="Escape"&&openId)closePanel()});
 
 function drawMap(){
@@ -403,7 +409,7 @@ function table(){
   document.querySelectorAll("th button").forEach(b=>{if(b.dataset.s===sortKey)b.dataset.on=sortDir>0?"up":"";else delete b.dataset.on});
 }
 
-function render(){answer();drawMap();section();table();if(openId&&S.some(x=>x.id===openId)&&$("#panel").classList.contains("open")){$("#panel").innerHTML=panelHtml(S.find(x=>x.id===openId));bindPanel(openId)}}
+function render(){answer();drawMap();section();table();if(openId==="pin"&&pin&&pin.e){pin.e=estimate(pin);$("#panel").innerHTML=pinPanelHtml();$("#px").onclick=closePanel;return}if(openId&&S.some(x=>x.id===openId)&&$("#panel").classList.contains("open")){$("#panel").innerHTML=panelHtml(S.find(x=>x.id===openId));bindPanel(openId)}}
 function focusOn(id){const mk=markers.find(m=>m.sid===id);if(!mk)return;map.setView(mk.getLatLng(),12);openPanel(id)}
 
 document.querySelectorAll(".bases button").forEach(b=>b.addEventListener("click",()=>setBase(b.dataset.b)));
@@ -445,6 +451,62 @@ $("#near").addEventListener("click",()=>{
     b.textContent="Use my location";render();showMatch(here,list);
   },()=>{b.textContent="Location blocked. Pick from the list instead."},{timeout:10000,enableHighAccuracy:true});
 });
+// ---- drop a pin: estimate temperature anywhere from nearby stations + ground height
+const TEIDE={lat:28.2723,lon:-16.6425};
+function sideOf(p){const dy=p.lat-TEIDE.lat,dx=(p.lon-TEIDE.lon)*Math.cos(p.lat*Math.PI/180);const a=(Math.atan2(dx,dy)*180/Math.PI+360)%360;return a>=300||a<60?0:a<120?1:a<240?2:3} // 0 N,1 E,2 S,3 W
+function lapse(list){ // °C per metre from current readings (least squares), kept within physical limits
+  const L=list.filter(s=>s.alt!=null);if(L.length<5)return-0.0065;
+  const mx=L.reduce((a,s)=>a+s.alt,0)/L.length,my=L.reduce((a,s)=>a+s.t,0)/L.length;
+  let sxx=0,sxy=0;for(const s of L){sxx+=(s.alt-mx)**2;sxy+=(s.alt-mx)*(s.t-my)}
+  if(sxx<300**2*L.length/4)return-0.0065;
+  return Math.max(-0.010,Math.min(-0.003,sxy/sxx));
+}
+function estimate(p){
+  const L=live().filter(s=>s.t!=null&&s.alt!=null);
+  const all=L.map(s=>({s,d:km(s,p)})).sort((a,b)=>a.d-b.d);
+  const region=all.filter(c=>c.d<=25).map(c=>c.s);
+  const b=lapse(region.length>=6?region:L);
+  const ps=sideOf(p);
+  let pool=all.filter(c=>c.d<=25).slice(0,10);if(pool.length<3)pool=all.slice(0,4);
+  const parts=pool.map(c=>{
+    const ss=sideOf(c.s),diff=Math.min(Math.abs(ss-ps),4-Math.abs(ss-ps));
+    const sideW=c.s.alt>=1800||p.alt>=1800?1:[1,.55,.3][diff];
+    const dz=p.alt!=null?Math.abs(p.alt-c.s.alt):0;
+    const w=sideW/Math.max(c.d,0.6)**2/(1+dz/500);
+    const tadj=p.alt!=null?c.s.t+b*(p.alt-c.s.alt):c.s.t;
+    return{...c,w,tadj};
+  });
+  const W=parts.reduce((a,c)=>a+c.w,0),est=parts.reduce((a,c)=>a+c.w*c.tadj,0)/W;
+  const spread=Math.sqrt(parts.reduce((a,c)=>a+c.w*(c.tadj-est)**2,0)/W);
+  const unc=Math.max(0.5,spread+0.12*parts[0].d+(p.alt==null?1:0));
+  const votes={};for(const c of parts)if(c.s.sky)votes[c.s.sky]=(votes[c.s.sky]||0)+c.w;
+  const sky=Object.keys(votes).sort((a,b)=>votes[b]-votes[a])[0]||null;
+  return{est,unc,b,parts:parts.sort((a,b)=>b.w-a.w).map(c=>({...c,share:c.w/W})),sky};
+}
+let pin=null,pinMarker=null;
+function pinPanelHtml(){
+  const p=pin,e=p.e,m=me(),d=m?e.est-m.t:null;
+  const rows=e.parts.slice(0,5).map(c=>`<tr><td>${esc(c.s.name)}<small>${c.d.toFixed(1)} km · ${c.s.alt} m</small></td><td>${c.s.t.toFixed(1)}°</td><td>${c.tadj.toFixed(1)}°</td><td>${Math.round(c.share*100)}%</td></tr>`).join("");
+  return`<div class="ph"><div><h2 id="pn">Your pin</h2><div class="z">${p.alt!=null?`Ground height about ${Math.round(p.alt)} m`:"Ground height unknown"} · ${p.lat.toFixed(3)}, ${p.lon.toFixed(3)}</div></div><button class="x" id="px" aria-label="Close">×</button></div>
+  <div class="hero"><svg viewBox="0 0 32 32" aria-hidden="true">${ICON[e.sky]||ICON.none}</svg><div class="tt num">${e.est.toFixed(1)}°</div><div class="sk">Estimated, ±${e.unc.toFixed(1)}°<small>${e.sky?`Nearby stations: ${SKY[e.sky].toLowerCase()}`:""}</small></div></div>
+  ${d!=null?`<p class="vs num ${d>=0?"warm":"cool"}">${d>=0?"+":"−"}${Math.abs(d).toFixed(1)}° compared with ${esc(m.name)}</p>`:""}
+  <div class="blk"><h3>How it's worked out</h3><p style="margin:0 0 8px;font-size:15px">Each nearby station's reading is adjusted to this height using how fast it's cooling with height right now (<b class="num">${(-e.b*100).toFixed(2)}° per 100 m</b>), then blended: closer stations, similar heights and the same side of the island count most.</p>
+  <table class="num" style="font-size:14px"><thead><tr><th>Station</th><th>Reads</th><th>At pin height</th><th>Weight</th></tr></thead><tbody>${rows}</tbody></table></div>
+  <div class="blk" style="color:var(--mute);font-size:14px">This is an estimate, not a measurement. It's least reliable far from stations, in deep valleys, and when cloud sits on the slopes.</div>`;
+}
+async function dropPin(lat,lon){
+  pin={lat,lon,alt:null,e:null};
+  if(pinMarker)pinMarker.remove();
+  pinMarker=L.marker([lat,lon],{icon:L.divIcon({html:'<span class="pin"></span>',className:"",iconSize:[0,0]}),zIndexOffset:3000,interactive:false}).addTo(map);
+  const P=$("#panel");if(!openId)lastFocus=document.activeElement;openId="pin";
+  P.innerHTML=`<div class="ph"><div><h2 id="pn">Your pin</h2><div class="z">Checking ground height…</div></div><button class="x" id="px" aria-label="Close">×</button></div>`;
+  $("#px").onclick=closePanel;P.classList.add("open");P.setAttribute("aria-hidden","false");P.scrollTop=0;drawMap();
+  const here={lat,lon};pin.alt=await groundHeight(lat,lon);
+  if(!pin||pin.lat!==lat||pin.lon!==lon)return;
+  pin.e=estimate({...here,alt:pin.alt});
+  P.innerHTML=pinPanelHtml();$("#px").onclick=closePanel;
+}
+map.on?.("click",e=>{if(S.length)dropPin(e.latlng.lat,e.latlng.lng)});
 $("#nearnote").addEventListener("click",e=>{const t=e.target.closest("button[data-id]");if(!t)return;homeId=t.dataset.id;$("#home").value=homeId;store.set("mct-home",homeId);sizeSelect();render();$("#nearnote").innerHTML=`Switched to <b>${esc(S.find(x=>x.id===homeId).name)}</b>.`});
 document.fonts?.ready.then(sizeSelect);addEventListener("resize",sizeSelect);
 load();setInterval(load,5*60*1000);
