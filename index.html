@@ -69,8 +69,8 @@ a{color:var(--link)}
 .tabs button{all:unset;flex:none;cursor:pointer;padding:12px 0 10px;font-weight:600;color:var(--mute);border-bottom:3px solid transparent;margin-bottom:-1px;min-height:22px}
 .tabs button[aria-selected=true]{color:var(--ink);border-color:var(--ink)}
 .tabs button:focus-visible{outline:2px solid var(--link)}
-.mapwrap{position:relative;height:min(64vh,620px);min-height:380px;background:var(--soft)}
-#map{position:absolute;inset:0;background:var(--soft)}
+.mapwrap{position:relative;height:min(64vh,620px);min-height:380px;background:#aad3df}
+#map{position:absolute;inset:0;background:#aad3df}
 .key{display:flex;flex-wrap:wrap;align-items:center;gap:6px 0;padding-block:10px 4px;font-size:13px;color:var(--mute)}
 .key .sw{display:flex}
 .key .sw span{width:34px;height:12px;display:block}
@@ -186,8 +186,13 @@ const colOf=(m,v)=>{const k=K[m];let i=0;while(i<k.steps.length-1&&v>=k.steps[i+
 let mode="t",S=[],markers=[],sortKey="t",sortDir=-1,homeId=store.get("mct-home"),filter="";
 
 const map=L.map("map",{zoomControl:true,scrollWheelZoom:false,attributionControl:true});
-L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Elevation/World_Hillshade/MapServer/tile/{z}/{y}/{x}",{maxZoom:15,attribution:"Relief © Esri"}).addTo(map);
-L.tileLayer("https://{s}.basemaps.cartocdn.com/light_only_labels/{z}/{x}/{y}{r}.png",{maxZoom:15,subdomains:"abcd",attribution:"© OpenStreetMap © CARTO",opacity:.9}).addTo(map);
+// base: sea, coast, roads; relief shading multiplied over it; place names on top
+L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager_nolabels/{z}/{x}/{y}{r}.png",{maxZoom:16,subdomains:"abcd",attribution:"© OpenStreetMap © CARTO"}).addTo(map);
+map.createPane("relief");map.getPane("relief").style.cssText="z-index:250;mix-blend-mode:multiply;opacity:.55;pointer-events:none";
+L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/Elevation/World_Hillshade/MapServer/tile/{z}/{y}/{x}",{pane:"relief",maxZoom:16,maxNativeZoom:15,attribution:"Relief © Esri"}).addTo(map);
+map.createPane("labels");map.getPane("labels").style.cssText="z-index:450;pointer-events:none";
+L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager_only_labels/{z}/{x}/{y}{r}.png",{pane:"labels",maxZoom:16,subdomains:"abcd",opacity:.85}).addTo(map);
+setTimeout(()=>map.invalidateSize(),300);addEventListener("resize",()=>map.invalidateSize());
 map.fitBounds([[28.0,-16.92],[28.59,-16.12]]);
 
 async function load(){
