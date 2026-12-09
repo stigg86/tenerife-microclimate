@@ -22,10 +22,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     outputs:
-      page_url: ${{ steps.deployment.outputs.page_url }}
+      page_url: ${{ steps.deployment.outputs.page_url || steps.deployment_retry.outputs.page_url }}
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      url: ${{ steps.deployment.outputs.page_url || steps.deployment_retry.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
 
@@ -55,7 +55,17 @@ jobs:
         with:
           path: _site
 
+      # GitHub Pages sometimes fails with "Fetching artifact metadata failed";
+      # retry once after a pause before failing the run.
       - id: deployment
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+
+      - if: steps.deployment.outcome == 'failure'
+        run: sleep 45
+
+      - id: deployment_retry
+        if: steps.deployment.outcome == 'failure'
         uses: actions/deploy-pages@v4
 
   # After a code push, open the live page in a real browser and log what it sees.
