@@ -42,6 +42,8 @@ a{color:var(--link)}
 <div class="w bar"><div class="mark">Microclima <span>Tenerife</span></div><div class="barr"><div id="stamp" class="num" data-t="loading">Loading stations…</div><button id="lang" type="button" aria-label="Cambiar a español">ES</button></div></div>
 
 <style>
+.intro{margin:0 0 12px;font-size:16px;color:var(--mute);max-width:70ch}
+.intro b{color:var(--ink);font-weight:700}
 .ask{padding-block:clamp(22px,4vw,44px) 18px}
 .ask h1{margin:0;font-size:clamp(28px,5.2vw,52px);line-height:1.04;font-weight:800;font-variation-settings:"wdth" 112;letter-spacing:-.02em}
 .ask select{font:inherit;color:inherit;background:none;border:0;border-bottom:3px solid var(--you);padding:0 1.1em 0 0;margin:0;cursor:pointer;max-width:100%;
@@ -90,6 +92,7 @@ a{color:var(--link)}
 @media(max-width:600px){.alts button{grid-template-columns:4.6em 1fr}.alts .go{display:none}}
 </style>
 <section class="w ask" aria-labelledby="q">
+  <p id="intro" class="intro num" data-t="introLoading">Loading live readings from Tenerife's weather stations…</p>
   <h1 id="q"><span data-t="imIn">I'm in</span> <select id="home" aria-label="Your location"><option data-t="tenerife">Tenerife</option></select></h1>
   <p id="here" class="num"><span class="sk-line" style="width:88%"></span><span class="sk-line" style="width:55%"></span></p>
   <button id="near" type="button" data-t="useLoc">Use my location</button>
@@ -342,7 +345,7 @@ en:{
  secTitle:"The island by height",yAxis:"Height above sea level (metres)",xAxis:"Temperature (°C)",
  details:"Details →",chartHint:"Tap a dot to see the station.",lg_n:"North, Anaga, Teno",lg_s:"South, west",lg_e:"East, high mountain",
  allTitle:"Every station",find:"Find a place",th_name:"Station",th_t:"Temp",th_d:"vs you",th_rad:"Sun",th_w:"Wind",th_h:"Humidity",th_alt:"Height",
- stamp:(n,t,age)=>`${n} stations · updated ${t}${age?` (${age} ago)`:""}`,
+ stamp:(n,t,age)=>`${n} reporting · updated ${t}${age?` (${age} ago)`:""}`,
  errRefresh:"Couldn't refresh the readings just now. Showing the last ones loaded.",errLoad:"Couldn't load the station readings. Check your connection and reload the page.",
  mapFail:"The map couldn't load. Check your connection and reload.",
  hereNow:"Here now",readingAt:"Reading at",mUp:a=>`${a} m up`,calm:"calm",Calm:"Calm",wind:(d,v)=>`wind ${d} ${v} km/h`,hum:h=>`${h}% humidity`,rainToday:r=>`${r} mm rain today`,
@@ -351,6 +354,8 @@ en:{
  fcSum:(hi,th,lo,tl,p)=>`High ${hi}° at ${th}, low ${lo}° at ${tl}. ${p<10?"Little or no chance of rain.":`Rain chance up to ${p}%.`}`,
  fcAdj:o=>`Adjusted ${o}° to match the live readings now, fading out over 12 hours.`,fcRaw:"Matches the live readings now.",
  fcSrc:"Forecast: Open-Meteo weather models, adjusted for height. Gusts shown in brackets when strong.",
+ introLoading:"Loading live readings from Tenerife's weather stations…",
+ intro:(n,c,a,e)=>`Live readings from <b>${n} weather stations</b> across Tenerife: ${c} run by the Cabildo${a?` and ${a} at ${a>1?"the airports":"the airport"}`:""}${e?` plus ${e} AEMET stations`:""}. Every dot on the map is one of them, and the readings update every 15 minutes.`,
  noEst:"Not enough station readings to estimate this spot right now.",betterTitle:"Where's better right now",searchLabel:"Search a town, village or peak",searchPh:"Search a town, village or peak",noMatch:"No place with that name in Tenerife",
  findOnMap:q=>`Find “${q}” on the map`,searching:"Searching…",kind:{municipality:"Municipality",city:"City",town:"Town",village:"Village",suburb:"District",quarter:"District",hamlet:"Hamlet",neighbourhood:"Neighbourhood",locality:"Area",peak:"Peak",beach:"Beach"},warmest:"Warmest within reach",sunniest:"Sunniest",leastWind:"Least wind",driest:"Driest air",onMap:"On map →",
  key_t:"Temperature",key_rad:"Sunshine",key_w:"Wind",key_h:"Humidity",key_rain:"Rain since midnight",
@@ -383,7 +388,7 @@ es:{
  secTitle:"La isla por altitud",yAxis:"Altitud sobre el nivel del mar (metros)",xAxis:"Temperatura (°C)",
  details:"Ver detalles →",chartHint:"Toca un punto para ver la estación.",lg_n:"Norte, Anaga, Teno",lg_s:"Sur, oeste",lg_e:"Este, alta montaña",
  allTitle:"Todas las estaciones",find:"Buscar un lugar",th_name:"Estación",th_t:"Temp.",th_d:"Dif.",th_rad:"Sol",th_w:"Viento",th_h:"Humedad",th_alt:"Altitud",
- stamp:(n,t,age)=>`${n} estaciones · actualizado ${t}${age?` (hace ${age})`:""}`,
+ stamp:(n,t,age)=>`${n} activas · actualizado ${t}${age?` (hace ${age})`:""}`,
  errRefresh:"No se pudieron actualizar los datos ahora mismo. Se muestran los últimos cargados.",errLoad:"No se pudieron cargar los datos de las estaciones. Comprueba tu conexión y recarga la página.",
  mapFail:"No se pudo cargar el mapa. Comprueba tu conexión y recarga.",
  hereNow:"Ahora aquí",readingAt:"Lectura a las",mUp:a=>`a ${a} m`,calm:"en calma",Calm:"En calma",wind:(d,v)=>`viento ${d} ${v} km/h`,hum:h=>`humedad ${h}%`,rainToday:r=>`${r} mm de lluvia hoy`,
@@ -392,6 +397,8 @@ es:{
  fcSum:(hi,th,lo,tl,p)=>`Máxima ${hi}° a las ${th}, mínima ${lo}° a las ${tl}. ${p<10?"Poca o ninguna probabilidad de lluvia.":`Probabilidad de lluvia hasta el ${p}%.`}`,
  fcAdj:o=>`Ajustada ${o}° para coincidir con las lecturas actuales; el ajuste se reduce en 12 horas.`,fcRaw:"Coincide con las lecturas actuales.",
  fcSrc:"Previsión: modelos de Open-Meteo, ajustados por altitud. Entre paréntesis, las rachas cuando son fuertes.",
+ introLoading:"Cargando lecturas en directo de las estaciones meteorológicas de Tenerife…",
+ intro:(n,c,a,e)=>`Lecturas en directo de <b>${n} estaciones meteorológicas</b> de Tenerife: ${c} del Cabildo${a?` y ${a} en ${a>1?"los aeropuertos":"el aeropuerto"}`:""}${e?`, además de ${e} estaciones de AEMET`:""}. Cada punto del mapa es una de ellas, y las lecturas se actualizan cada 15 minutos.`,
  noEst:"Ahora mismo no hay suficientes lecturas para estimar este punto.",betterTitle:"Dónde se está mejor ahora",searchLabel:"Busca un pueblo, barrio o montaña",searchPh:"Busca un pueblo, barrio o montaña",noMatch:"No hay ningún lugar con ese nombre en Tenerife",
  findOnMap:q=>`Buscar «${q}» en el mapa`,searching:"Buscando…",kind:{municipality:"Municipio",city:"Ciudad",town:"Pueblo",village:"Pueblo",suburb:"Barrio",quarter:"Barrio",hamlet:"Caserío",neighbourhood:"Barrio",locality:"Zona",peak:"Montaña",beach:"Playa"},warmest:"Lo más cálido cerca",sunniest:"Lo más soleado",leastWind:"Menos viento",driest:"Aire más seco",onMap:"En el mapa →",
  key_t:"Temperatura",key_rad:"Sol",key_w:"Viento",key_h:"Humedad",key_rain:"Lluvia desde medianoche",
@@ -478,7 +485,7 @@ async function load(){
       return o});
     const g=j.generated.replace(/:\d\dZ$/,"Z");
     const ag=Math.round(ago(g));
-    lastGen=g;stampText();
+    lastGen=g;stampText();introText();
     $("#stamp").classList.toggle("old",ag>45);
     const ae=S.some(s=>s.src==="AEMET");
     const ap=S.some(s=>s.src==="Airport");
@@ -906,6 +913,8 @@ document.addEventListener("pointerdown",e=>{if(!e.target.closest(".find"))townCl
 window.__mct={map,dropPin,townPick:n=>loadPlaces().then(P=>townPick(P.find(p=>fold(p.n)===fold(n))))}; // used by the automated page check
 $("#nearnote").addEventListener("click",e=>{const el=e.target.closest("button[data-id]");if(!el)return;homeId=el.dataset.id;$("#home").value=homeId;store.set("mct-home",homeId);sizeSelect();render();$("#nearnote").innerHTML=t("switched",esc(S.find(x=>x.id===homeId).name))});
 let lastGen=null,hasAp=false,hasAe=false;
+function introText(){if(!S.length)return;const c=S.filter(s=>s.src==="AgroCabildo").length,a=S.filter(s=>s.src==="Airport").length,e=S.filter(s=>s.src==="AEMET").length;
+  $("#intro").innerHTML=t("intro",S.length,c,a,e)}
 function stampText(){if(!lastGen)return;const ag=Math.round(ago(lastGen));
   $("#stamp").textContent=t("stamp",S.filter(s=>!s.old).length,hm(lastGen),ag>=20?(ag<90?ag+" min":Math.round(ag/60)+" h"):null);$("#stamp").classList.toggle("old",ag>45)}
 function footSources(){document.querySelectorAll(".aem").forEach(e=>e.textContent=(hasAp?", "+t("aemA"):"")+(hasAe?(lang==="es"?" y ":" and ")+t("aemB"):""));
@@ -916,7 +925,7 @@ function applyLang(){
   document.querySelectorAll("[data-tp]").forEach(e=>e.placeholder=t(e.dataset.tp));
   $("#lang").textContent=t("langBtn");$("#lang").setAttribute("aria-label",t("switchTo"));
   const g=$('#home option[value="gps"]');if(g&&gpsHome)g.textContent=gpsHome.place||t("myLoc");
-  if(S.length){const hv=$("#home").value;$("#home").querySelectorAll("option:not([value=gps])").forEach(o=>{const st=S.find(x=>x.id===o.value);if(st)o.textContent=st.name});$("#home").value=hv;stampText();footSources();sizeSelect();render();if($("#nearnote").innerHTML)$("#nearnote").innerHTML=""}
+  if(S.length){introText();const hv=$("#home").value;$("#home").querySelectorAll("option:not([value=gps])").forEach(o=>{const st=S.find(x=>x.id===o.value);if(st)o.textContent=st.name});$("#home").value=hv;stampText();footSources();sizeSelect();render();if($("#nearnote").innerHTML)$("#nearnote").innerHTML=""}
   else if(!lastGen)$("#stamp").textContent=t("loading");
 }
 $("#lang").addEventListener("click",()=>{lang=lang==="es"?"en":"es";store.set("mct-lang",lang);applyLang()});
