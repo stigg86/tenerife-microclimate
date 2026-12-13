@@ -51,7 +51,10 @@ a{color:var(--link)}
 .ask select option{font-size:16px}
 #here{margin:12px 0 0;color:var(--mute);font-size:17px;max-width:70ch}
 #here b{color:var(--ink);font-weight:600}
-#near{font:inherit;font-size:15px;background:none;border:0;color:var(--link);text-decoration:underline;text-underline-offset:3px;cursor:pointer;padding:10px 0;min-height:44px}
+#near{font:inherit;font-size:16px;font-weight:700;display:inline-flex;align-items:center;gap:10px;min-height:48px;padding:10px 16px;margin:12px 0 10px;
+ background:var(--ink);color:var(--bg);border:0;border-radius:3px;cursor:pointer;text-align:left;max-width:100%}
+#near::before{content:"";width:14px;height:14px;flex:none;border-radius:50%;background:#2c7be5;box-shadow:0 0 0 3px var(--bg),0 0 0 5px #2c7be5}
+#near:focus-visible{outline:3px solid var(--you);outline-offset:2px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .find{position:relative;max-width:520px;margin:4px 0 14px}
 #town{width:100%;font:inherit;font-size:17px;padding:12px 14px 12px 40px;min-height:48px;border:1.5px solid var(--ink);border-radius:3px;background:var(--bg);color:var(--ink);
@@ -95,11 +98,11 @@ a{color:var(--link)}
   <p id="intro" class="intro num" data-t="introLoading">Loading live readings from Tenerife's weather stations…</p>
   <h1 id="q"><span data-t="imIn">I'm in</span> <select id="home" aria-label="Your location"><option data-t="tenerife">Tenerife</option></select></h1>
   <p id="here" class="num"><span class="sk-line" style="width:88%"></span><span class="sk-line" style="width:55%"></span></p>
-  <button id="near" type="button" data-t="useLoc">Use my location</button>
+  <button id="near" type="button" data-t="useLoc">Use my location: see your 24-hour forecast</button>
   <p id="nearnote" class="num" aria-live="polite"></p>
   <div class="find" role="search">
     <label for="town" class="sr" data-t="searchLabel">Search a town, village or peak</label>
-    <input id="town" type="search" autocomplete="off" spellcheck="false" placeholder="Search a town, village or peak" data-tp="searchPh"
+    <input id="town" type="search" autocomplete="off" spellcheck="false" placeholder="Search any town for its forecast" data-tp="searchPh"
       role="combobox" aria-expanded="false" aria-controls="townlist" aria-autocomplete="list">
     <ul id="townlist" role="listbox" hidden></ul>
   </div>
@@ -338,7 +341,7 @@ const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},se
 let lang=(()=>{const v=store.get("mct-lang");if(v==="es"||v==="en")return v;return(navigator.language||"").toLowerCase().startsWith("es")?"es":"en"})();
 const TX={
 en:{
- loading:"Loading stations…",nodata:"No data",imIn:"I'm in",useLoc:"Use my location",tenerife:"Tenerife",
+ loading:"Loading stations…",nodata:"No data",imIn:"I'm in",useLoc:"Use my location: see your 24-hour forecast",tenerife:"Tenerife",
  hint:"Tap a station for its readings, or tap anywhere else on the map to drop a pin and get an estimated temperature for that spot.",
  tab_t:"Temperature",tab_rad:"Sunshine",tab_w:"Wind",tab_h:"Humidity",tab_rain:"Rain today",
  base_map:"Map",base_sat:"Satellite",base_osm:"Streets",
@@ -356,7 +359,7 @@ en:{
  fcSrc:"Forecast: Open-Meteo weather models, adjusted for height. Gusts shown in brackets when strong.",
  introLoading:"Loading live readings from Tenerife's weather stations…",
  intro:(n,c,a,e)=>`Live readings from <b>${n} weather stations</b> across Tenerife: ${c} run by the Cabildo${a?` and ${a} at ${a>1?"the airports":"the airport"}`:""}${e?` plus ${e} AEMET stations`:""}. Every dot on the map is one of them, and the readings update every 15 minutes.`,
- noEst:"Not enough station readings to estimate this spot right now.",betterTitle:"Where's better right now",searchLabel:"Search a town, village or peak",searchPh:"Search a town, village or peak",noMatch:"No place with that name in Tenerife",
+ noEst:"Not enough station readings to estimate this spot right now.",betterTitle:"Where's better right now",searchLabel:"Search a town, village or peak",searchPh:"Search any town for its forecast",noMatch:"No place with that name in Tenerife",
  findOnMap:q=>`Find “${q}” on the map`,searching:"Searching…",kind:{municipality:"Municipality",city:"City",town:"Town",village:"Village",suburb:"District",quarter:"District",hamlet:"Hamlet",neighbourhood:"Neighbourhood",locality:"Area",peak:"Peak",beach:"Beach"},warmest:"Warmest within reach",sunniest:"Sunniest",leastWind:"Least wind",driest:"Driest air",onMap:"On map →",
  key_t:"Temperature",key_rad:"Sunshine",key_w:"Wind",key_h:"Humidity",key_rain:"Rain since midnight",
  sky:{snow:"Snow",sun:"Sunny",partly:"Sunny spells",cloud:"Cloudy",rain:"Raining",fog:"In the cloud (fog)",night:"Night",none:"No light sensor"},
@@ -381,7 +384,7 @@ en:{
  switchTo:"Cambiar a español",langBtn:"ES"
 },
 es:{
- loading:"Cargando estaciones…",nodata:"Sin datos",imIn:"Estoy en",useLoc:"Usar mi ubicación",tenerife:"Tenerife",
+ loading:"Cargando estaciones…",nodata:"Sin datos",imIn:"Estoy en",useLoc:"Usar mi ubicación: ver tu previsión de 24 horas",tenerife:"Tenerife",
  hint:"Toca una estación para ver sus datos, o toca cualquier otro punto del mapa para poner un pin y ver la temperatura estimada en ese lugar.",
  tab_t:"Temperatura",tab_rad:"Sol",tab_w:"Viento",tab_h:"Humedad",tab_rain:"Lluvia hoy",
  base_map:"Mapa",base_sat:"Satélite",base_osm:"Calles",
@@ -399,7 +402,7 @@ es:{
  fcSrc:"Previsión: modelos de Open-Meteo, ajustados por altitud. Entre paréntesis, las rachas cuando son fuertes.",
  introLoading:"Cargando lecturas en directo de las estaciones meteorológicas de Tenerife…",
  intro:(n,c,a,e)=>`Lecturas en directo de <b>${n} estaciones meteorológicas</b> de Tenerife: ${c} del Cabildo${a?` y ${a} en ${a>1?"los aeropuertos":"el aeropuerto"}`:""}${e?`, además de ${e} estaciones de AEMET`:""}. Cada punto del mapa es una de ellas, y las lecturas se actualizan cada 15 minutos.`,
- noEst:"Ahora mismo no hay suficientes lecturas para estimar este punto.",betterTitle:"Dónde se está mejor ahora",searchLabel:"Busca un pueblo, barrio o montaña",searchPh:"Busca un pueblo, barrio o montaña",noMatch:"No hay ningún lugar con ese nombre en Tenerife",
+ noEst:"Ahora mismo no hay suficientes lecturas para estimar este punto.",betterTitle:"Dónde se está mejor ahora",searchLabel:"Busca un pueblo, barrio o montaña",searchPh:"Busca un pueblo y su previsión",noMatch:"No hay ningún lugar con ese nombre en Tenerife",
  findOnMap:q=>`Buscar «${q}» en el mapa`,searching:"Buscando…",kind:{municipality:"Municipio",city:"Ciudad",town:"Pueblo",village:"Pueblo",suburb:"Barrio",quarter:"Barrio",hamlet:"Caserío",neighbourhood:"Barrio",locality:"Zona",peak:"Montaña",beach:"Playa"},warmest:"Lo más cálido cerca",sunniest:"Lo más soleado",leastWind:"Menos viento",driest:"Aire más seco",onMap:"En el mapa →",
  key_t:"Temperatura",key_rad:"Sol",key_w:"Viento",key_h:"Humedad",key_rain:"Lluvia desde medianoche",
  sky:{snow:"Nieve",sun:"Soleado",partly:"Sol y nubes",cloud:"Nublado",rain:"Lloviendo",fog:"Dentro de la nube (niebla)",night:"Noche",none:"Sin sensor de luz"},
