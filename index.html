@@ -51,9 +51,11 @@ a{color:var(--link)}
 .ask select option{font-size:16px}
 #here{margin:12px 0 0;color:var(--mute);font-size:17px;max-width:70ch}
 #here b{color:var(--ink);font-weight:600}
-#near{font:inherit;font-size:16px;font-weight:700;display:inline-flex;align-items:center;gap:10px;min-height:48px;padding:10px 16px;margin:12px 0 10px;
- background:var(--ink);color:var(--bg);border:0;border-radius:3px;cursor:pointer;text-align:left;max-width:100%}
-#near::before{content:"";width:14px;height:14px;flex:none;border-radius:50%;background:#2c7be5;box-shadow:0 0 0 3px var(--bg),0 0 0 5px #2c7be5}
+#near{font:inherit;font-size:16px;font-weight:700;display:inline-flex;align-items:center;gap:11px;min-height:48px;padding:11px 18px 11px 14px;margin:12px 0 10px;
+ background:#1f6fd6;color:#fff;border:0;border-radius:6px;cursor:pointer;text-align:left;max-width:100%;box-shadow:0 2px 0 #134a92,0 3px 10px rgba(31,111,214,.35)}
+#near:hover{background:#1a62c0}
+#near:active{transform:translateY(1px);box-shadow:0 1px 0 #134a92}
+#near::before{content:"";width:12px;height:12px;flex:none;border-radius:50%;background:#fff;box-shadow:0 0 0 3px #1f6fd6,0 0 0 5px rgba(255,255,255,.85)}
 #near:focus-visible{outline:3px solid var(--you);outline-offset:2px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .find{position:relative;max-width:520px;margin:4px 0 14px}
