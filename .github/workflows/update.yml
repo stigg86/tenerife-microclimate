@@ -37,6 +37,7 @@ jobs:
         env:
           AEMET_API_KEY: ${{ secrets.AEMET_API_KEY }}
           SENSOR_CACHE_URL: https://stigg86.github.io/tenerife-microclimate/data/sensors.json
+          PREV_DATA_URL: https://stigg86.github.io/tenerife-microclimate/data/latest.json
         run: |
           mkdir -p _site/data
           cp index.html _site/

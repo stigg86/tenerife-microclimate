@@ -528,17 +528,66 @@ def aemet():
     return out
 
 
+# If the Cabildo server has a bad moment, keep its stations from the last good update
+# instead of publishing a map with only the airports. Their reading times stay as they
+# were, so the page shows them as late (hollow dots) if the outage lasts over 2 hours.
+PREV_DATA_URL = os.environ.get("PREV_DATA_URL", "")
+MIN_CABILDO = 30   # a normal update has about 65-67
+
+
+def previous_stations():
+    if not PREV_DATA_URL:
+        return []
+    d = get_json(f"{PREV_DATA_URL}?t={int(time.time())}")
+    return d.get("stations", []) if isinstance(d, dict) else []
+
+
+def carry_over(fresh, prev, src, max_age_h):
+    have = {s["id"] for s in fresh}
+    now = datetime.now(timezone.utc)
+    out = []
+    for s in prev:
+        t = parse_time(s.get("time"))
+        if s.get("src") == src and s.get("id") not in have and t and now - t < timedelta(hours=max_age_h):
+            out.append(s)
+    return out
+
+
 def main():
     if len(sys.argv) != 2:
         sys.exit("usage: fetch_stations.py <output.json>")
-    stations = cabildo()
-    for extra in (metar, aemet):
-        try:
-            stations += extra()
-        except Exception as e:  # optional sources never fail the run
-            log(extra.__name__, "failed:", e)
-    if not stations:
-        sys.exit("No station data fetched; keeping the previous deploy.")
+    try:
+        cab = cabildo()
+    except Exception as e:
+        log("Cabildo failed:", e)
+        cab = []
+    try:
+        air = metar()
+    except Exception as e:
+        log("metar failed:", e)
+        air = []
+    try:
+        aem = aemet()
+    except Exception as e:  # optional
+        log("aemet failed:", e)
+        aem = []
+
+    prev = None
+    if len(cab) < MIN_CABILDO:
+        prev = previous_stations()
+        kept = carry_over(cab, prev, "AgroCabildo", 24)
+        log(f"Cabildo returned only {len(cab)} stations; keeping {len(kept)} from the previous update")
+        cab += kept
+        if len(cab) < MIN_CABILDO:
+            sys.exit("Cabildo data missing and no usable previous copy; keeping the previous deploy.")
+    if not air:
+        prev = prev if prev is not None else previous_stations()
+        kept = carry_over(air, prev, "Airport", 6)
+        if kept:
+            log(f"No airport reports; keeping {len(kept)} from the previous update")
+        air += kept
+
+    stations = cab + air + aem
     names = {}
     for s in stations:
         names[s["name"]] = names.get(s["name"], 0) + 1
