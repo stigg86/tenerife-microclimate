@@ -173,6 +173,8 @@ def zone_for(lat, lon, alt):
     side = "North" if ang >= 300 or ang < 60 else "East" if ang < 120 else "South" if ang < 240 else "West"
     if lat > 28.47 and lon > -16.30:
         side = "Anaga"
+    elif lon > -16.45 and lat < 28.475 and side == "North":
+        side = "East"   # Santa Cruz, El Rosario: east-facing, below Anaga
     if lon < -16.80 and lat > 28.28:
         side = "Teno"
     band = "coast" if (alt or 0) < 300 else "hills" if (alt or 0) < 1000 else "uplands"
@@ -371,7 +373,15 @@ def cabildo():
             w *= 3.6
         _, wd = latest("WDR")
         rad_t, rad = latest("RAD")
-        rain_series = [v for (ts, v) in data.get("RAIN", ([], ""))[0] if ts >= midnight]
+        # A real shower doesn't fall in bright sunshine: drop rain recorded while this
+        # station's own light sensor reads 300 W/m² or more (sprinklers, servicing, glitches).
+        rad_at = {ts: v for ts, v in data.get("RAD", ([], ""))[0]}
+        rain_raw = [(ts, v) for (ts, v) in data.get("RAIN", ([], ""))[0] if ts >= midnight]
+        rain_ok = [(ts, v) for ts, v in rain_raw if not (v >= 0.5 and (rad_at.get(ts) or 0) >= 300)]
+        if len(rain_ok) < len(rain_raw):
+            log(f"rain: ignored {len(rain_raw) - len(rain_ok)} reading(s) in full sun at {st.get('name')}")
+        data["RAIN"] = ([x for x in data.get("RAIN", ([], ""))[0] if x[0] < midnight] + rain_ok, data.get("RAIN", ([], ""))[1])
+        rain_series = [v for (ts, v) in rain_ok]
         rain = None
         if rain_series:
             rain = sum(v for v in rain_series if v > 0)
@@ -414,6 +424,7 @@ def cabildo():
 
 # ---------------------------------------------------------------- airports (METAR)
 AIRPORTS = {"GCXO": "Tenerife Norte airport (Los Rodeos)", "GCTS": "Tenerife Sur airport"}
+AIRPORT_MUNI = {"GCXO": "San Cristóbal de La Laguna", "GCTS": "Granadilla de Abona"}
 COVER = {"SKC": "clear", "CLR": "clear", "NSC": "no significant cloud", "CAVOK": "clear", "FEW": "a few clouds",
          "SCT": "scattered cloud", "BKN": "broken cloud", "OVC": "overcast", "OVX": "sky hidden"}
 
@@ -459,7 +470,7 @@ def metar():
         else:
             sky = "sun"
         out.append({
-            "id": f"metar-{icao}", "src": "Airport", "code": icao, "name": AIRPORTS[icao], "muni": "",
+            "id": f"metar-{icao}", "src": "Airport", "code": icao, "name": AIRPORTS[icao], "muni": AIRPORT_MUNI.get(icao, ""),
             "lat": round(lat, 5), "lon": round(lon, 5), "alt": round(alt) if alt is not None else None,
             "zone": zone_for(lat, lon, alt), "time": tt.strftime("%Y-%m-%dT%H:%MZ"),
             "t": t, "h": h, "w": round(kt * 1.852, 1) if kt is not None else None,
@@ -553,6 +564,20 @@ def carry_over(fresh, prev, src, max_age_h):
     return out
 
 
+def flag_lonely_rain(stations):
+    """Mark a rain total as unconfirmed when it's far above every station within 15 km."""
+    def km(a, b):
+        return math.hypot(a["lat"] - b["lat"], (a["lon"] - b["lon"]) * math.cos(math.radians(a["lat"]))) * 111.2
+    for s in stations:
+        r = s.get("rain")
+        if r is None or r < 3:
+            continue
+        near = [o.get("rain") for o in stations if o is not s and o.get("rain") is not None and km(s, o) <= 15]
+        if len(near) >= 2 and r > 5 * max(max(near), 0.2):
+            s["rain_flag"] = "unconfirmed"
+            log(f"rain: {s['name']} {r} mm unconfirmed (nearby max {max(near)} mm)")
+
+
 def main():
     if len(sys.argv) != 2:
         sys.exit("usage: fetch_stations.py <output.json>")
@@ -588,6 +613,7 @@ def main():
         air += kept
 
     stations = cab + air + aem
+    flag_lonely_rain(stations)
     names = {}
     for s in stations:
         names[s["name"]] = names.get(s["name"], 0) + 1
