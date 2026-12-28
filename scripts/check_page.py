@@ -32,6 +32,15 @@ with sync_playwright() as p:
             pg.wait_for_timeout(9000)
             print("  pin panel:", [x for x in pg.inner_text("#panel").split("\n") if x.strip()][:5])
             print("  pin forecast:", pg.inner_text("#fc").split("\n")[:3] if pg.locator("#fc").count() else "none")
+            for code in ("SANTA_CRUZ", "ALCALA", "GCXO"):  # what the Station block really shows
+                pg.evaluate("document.getElementById('px')?.click()")
+                st = pg.evaluate(f"(async()=>{{const d=await (await fetch('data/latest.json?'+Date.now())).json();return d.stations.find(s=>s.code==='{code}')}})()")
+                if not st:
+                    print(f"  muni {code}: station not in data"); continue
+                pg.evaluate("n=>{const r=[...document.querySelectorAll('#rows tr')].find(r=>r.querySelector('td')&&r.querySelector('td').firstChild&&r.querySelector('td').firstChild.textContent===n);r&&r.click()}", st["name"])
+                pg.wait_for_timeout(600)
+                rows = pg.evaluate("[...document.querySelectorAll('#panel dl.rows dt')].map(dt=>[dt.textContent, dt.nextElementSibling&&dt.nextElementSibling.textContent, dt.nextElementSibling&&getComputedStyle(dt.nextElementSibling).color])")
+                print(f"  muni {code}: data={st.get('muni')!r} panel={[r for r in rows if r[0] in ('Municipality','Municipio')]}")
             pg.evaluate("document.getElementById('px')?.click()")
             pg.fill("#town", "masca")
             pg.wait_for_timeout(1500)

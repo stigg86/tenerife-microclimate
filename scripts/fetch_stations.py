@@ -217,8 +217,14 @@ def sky_of(lat, lon, t, rad, hum, rain1h):
         ratio = rad / clear if clear > 20 else None
     if hum is not None and hum >= 97 and (ratio is None or ratio < 0.35):
         return "fog", ratio
-    if elev <= 3:
+    if elev <= -0.83:   # sun below the horizon (allowing for refraction): night
         return "night", None
+    if elev <= 3:
+        # Sun on the horizon: the clear-sky comparison is unreliable this low, so judge
+        # loosely. Any real light means an open sky; none, with damp air, means cloud.
+        if rad is None:
+            return None, None
+        return ("partly" if rad >= 5 or (hum is not None and hum < 80) else "cloud"), None
     if ratio is None:
         return None, None
     if ratio >= 0.7:
